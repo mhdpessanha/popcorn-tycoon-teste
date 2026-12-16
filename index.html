@@ -66,7 +66,7 @@ h2{font-family:var(--font-display);font-weight:400;font-size:20px;letter-spacing
 @media (max-width:940px){
   .stage{display:flex;flex-direction:column}
   .left{display:contents}
-  .scene-wrap{order:1}.news{order:2}.panel{order:3}.goals{order:4}.cta{order:5;position:sticky;bottom:10px;z-index:5}
+  .scene-wrap{order:1}.news{order:2}.panel{order:3}.goals{order:4}.album{order:4}.cta{order:5;position:sticky;bottom:10px;z-index:5}
   body[data-phase="day"] .cta{order:2;position:static}
   .stage>*{width:100%}
 }
@@ -187,6 +187,19 @@ canvas{display:block;width:100%;aspect-ratio:16/9}
 .goals li.ok::before{content:'✓';color:var(--good)}
 .goals li.ok b{color:var(--ink-soft)}
 .goals li span{grid-column:2;font-size:13px;color:var(--ink-soft)}
+.album summary{display:flex;align-items:baseline;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+.album summary::-webkit-details-marker{display:none}
+.album summary h2::after{content:'';display:inline-block;width:8px;height:8px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(-45deg);margin-left:10px;vertical-align:3px}
+.album details[open] summary h2::after{transform:rotate(45deg);vertical-align:5px}
+.album details[open] summary{margin-bottom:12px}
+.album li::before{content:'☆';color:var(--ink-soft)}
+.album li.ok::before{content:'★';color:var(--tomato)}
+.album li.ok b{color:var(--ink)}
+.album li:not(.ok) b{color:var(--ink-soft)}
+.card.order{border-color:var(--tomato);box-shadow:4px 4px 0 var(--tomato)}
+.ctl.stack{grid-template-columns:1fr;gap:8px}.ctl.stack .seg{justify-self:start;flex-wrap:wrap}
+.empire .dream{border-top:2px solid var(--ink);padding-top:10px}
+.empire .lv{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--ink);color:var(--kernel);padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:2px}
 .goals .kiosk{border-top:2px solid var(--ink);padding-top:10px;display:flex;flex-direction:column;gap:6px}
 .tag.rv{background:var(--teal)}
 .helper{border-top:1.5px dashed rgba(42,20,32,.25);padding-top:10px}
@@ -237,12 +250,14 @@ body[data-phase="day"] canvas{aspect-ratio:2.1}
       </div>
       <div class="cta" id="cta"></div>
       <section class="card news" id="news"></section>
+      <section class="card goals empire" id="empire" hidden></section>
       <section class="card goals" id="goals" hidden></section>
+      <section class="card goals album" id="album" hidden></section>
     </div>
     <div class="panel" id="panel"></div>
   </main>
   <footer class="foot">
-    <span>Demo jogável: uma semana de estreia, três pontos, um rival e o sonho do quiosque.</span>
+    <span>Da semana de estreia ao império: três pontos, um rival, um quiosque e uma cidade inteira para encher de pipoca.</span>
     <span id="reset-slot"></span>
   </footer>
 </div>
@@ -273,7 +288,7 @@ const LOCS={
     crowd:'Famílias com criança pequena. Somem quando chove.',
     wx:{sol:1.2,nublado:1,chuva:.35,frio:.6},
     curve:h=>.5+1.7*gauss(h,15.5,1.8)},
-  cinema:{name:'Porta do Cinema',at:'na Porta do Cinema',rent:55,traffic:165,wtp:7.6,salt:3,bb:1,need:.5,sweet:.35,
+  cinema:{name:'Porta do Cinema',at:'na Porta do Cinema',rent:65,traffic:165,wtp:7.6,salt:3,bb:1,need:.5,sweet:.35,
     crowd:'Saída das sessões. Pagam bem e querem pipoca caprichada.',
     wx:{sol:.95,nublado:1,chuva:.9,frio:1.05},
     curve:h=>.35+.9*gauss(h,14.5,.8)+2.2*gauss(h,18.5,1)}
@@ -283,7 +298,8 @@ const ITEMS={
   manteiga:{name:'Manteiga',unit:'g',cost:.04},
   sal:{name:'Sal',unit:'g',cost:.004},
   sacos:{name:'Saquinhos',unit:'un',cost:.12},
-  acucar:{name:'Açúcar',unit:'g',cost:.008}
+  acucar:{name:'Açúcar',unit:'g',cost:.008},
+  latas:{name:'Refrigerante gelado',unit:'un',cost:1.5}
 };
 const PACKS=[
   {id:'milho1',item:'milho',qty:1000,price:7,label:'1 kg'},
@@ -293,7 +309,8 @@ const PACKS=[
   {id:'sal1',item:'sal',qty:500,price:2,label:'500 g'},
   {id:'sacos25',item:'sacos',qty:25,price:3,label:'25 un'},
   {id:'sacos100',item:'sacos',qty:100,price:10,label:'100 un'},
-  {id:'acucar1',item:'acucar',qty:1000,price:8,label:'1 kg'}
+  {id:'acucar1',item:'acucar',qty:1000,price:8,label:'1 kg'},
+  {id:'latas12',item:'latas',qty:12,price:18,label:'12 latas'}
 ];
 const UPG=[
   {id:'turbo',name:'Pipoqueira turbo',price:130,desc:'Estoura o dobro por fornada e mais rápido. A fila anda.'},
@@ -302,6 +319,19 @@ const UPG=[
   {id:'cooler',name:'Caixa térmica',price:40,desc:'A manteiga que sobra não derrete de um dia para o outro.'},
   {id:'tacho',name:'Tacho de caramelo',price:90,desc:'Libera a pipoca doce, feita com açúcar no lugar de manteiga e sal. Criança adora. Vem com 1 kg de açúcar.'}
 ];
+/* Modo livre, do dia 9 em diante: equipamentos melhores, bebida gelada e sabores especiais. */
+const UPG2=[
+  {id:'maquininha',name:'Maquininha de cartão',price:250,desc:'Ninguém mais cata moeda no fundo do bolso: o atendimento fica 20% mais rápido.'},
+  {id:'isopor',name:'Isopor de bebidas',price:120,desc:'Libera o refrigerante gelado, vendido a R$ 4,00 para quem já comprou pipoca. Sai muito mais em dia de sol. Vem com 12 latas.'},
+  {id:'industrial',need:'turbo',name:'Pipoqueira industrial',price:400,desc:'Cada fornada sai 50% maior e a estufa guarda mais.'},
+  {id:'neon',need:'sign',name:'Letreiro de neon',price:300,desc:'Dá para ver do outro lado da cidade. Ainda mais gente para para olhar.'}
+];
+const SPECIALS=[
+  {id:'queijo',name:'Chuva de queijo',short:'Queijo',price:180,cost:.35,desc:'Salgada coberta de queijo ralado. Todo mundo paga um pouco mais; o povo do cinema paga bem mais.'},
+  {id:'dragao',name:'Pipoca do dragão',short:'Dragão',price:180,cost:.25,desc:'Salgada apimentada. Vale ouro em dia frio ou de chuva. No sol, ninguém encara.'},
+  {id:'chocolate',name:'Doce de chocolate',short:'Chocolate',price:220,cost:.4,need:'tacho',desc:'Cobertura para a pipoca doce. Quem gosta de doce paga mais, e mais gente pede a doce.'}
+];
+const DRINK=4,DRINK_P={sol:.5,nublado:.3,chuva:.15,frio:.1};
 const GOALS=[
   {id:'cheia',name:'Casa cheia',desc:'Vender 80 saquinhos em um dia.',best:'sold',n:80},
   {id:'guia',name:'Estrela do guia',desc:'Receber nota máxima da crítica do guia Sabor de Rua.'},
@@ -339,32 +369,92 @@ const SAY={
   rival:['Vou no Juvenal','Hoje é no Juvenal','O Juvenal me chamou de querido'],
   fan:['O de sempre!','De novo eu!','Já sou sócio daqui','Meu segundo lar'],
   fanCaro:['Até você, careiro?','Assim eu perco a fé'],
+  fechou:['Já fechou? Poxa.','Amanhã eu volto!','Cheguei tarde pra pipoca','Fechou bem na minha fome','Vou jantar saudade'],
   nada:['Um pombo me deve dinheiro','Hoje acordei vírgula','Sonhei que eu era um milho','Meu guarda-chuva pediu demissão','Onde estacionei o cavalo?','Tô atrasado pra nada','Vou contar isso pro meu gato','Segunda devia ser opcional','Alguém viu meu outro sapato?']
 };
+/* Modo livre: cada semana sorteia um tema que muda as regras. */
+const THEMES=[
+  {id:'festival',name:'Festival de cinema da Lagoa',blurb:'Sessão lotada a semana toda na Porta do Cinema. O parque fica às moscas.',loc:{cinema:1.35,parque:.8},br:{shop:1.15},net:'o shopping pega a sobra da sessão'},
+  {id:'greve',name:'Greve dos ônibus',blurb:'Nada de excursão, mas o bairro inteiro anda a pé: a praça enche e o cinema esvazia.',loc:{praca:1.35,cinema:.85},noBus:true,br:{rodo:0,aero:.8},net:'a rodoviária fica às moscas'},
+  {id:'frio',name:'Semana da frente fria',blurb:'Casaco, cachecol e quase ninguém no parque. Quem sai de casa quer pipoca caprichada na manteiga.',wx:[['sol',.05],['nublado',.25],['chuva',.25],['frio',.45]]},
+  {id:'calor',name:'Onda de calor',blurb:'Sol de rachar quase todo dia. O parque enche, e pipoca pesada não desce.',wx:[['sol',.65],['nublado',.25],['chuva',.1],['frio',0]],loc:{parque:1.15},br:{praia:1.25},net:'a praia lota'},
+  {id:'ferias',name:'Férias escolares',blurb:'Criançada solta no parque a semana inteira. E criança puxa para a pipoca doce.',loc:{parque:1.35},kids:.18,br:{praia:1.2,shop:1.2},net:'praia e shopping enchem'},
+  {id:'liquida',name:'Juvenal em liquidação',blurb:'Ele cola em você e cobra R$ 1,00 a menos a semana toda. Fama alta e preço esperto seguram a freguesia.',rival:-1},
+  {id:'safra',name:'Safra ruim de milho',blurb:'O milho está 40% mais caro esta semana. Quem guardou estoque está rindo à toa.',corn:1.4,br:{rodo:.9,praia:.9,shop:.9,estadio:.9,aero:.9},net:'as filiais também pagam o milho caro'},
+  {id:'turista',name:'Semana do turista',blurb:'Excursão todo dia, e turista paga mais sem reclamar.',wtp:1.12,bus:true,br:{aero:1.3,rodo:1.2,praia:1.15},net:'aeroporto, rodoviária e praia ganham movimento'}
+];
+/* Depois do quiosque: a rede. Cada filial rende sozinha no fim do dia, conforme o clima, o dia da semana, o tema e a fama. */
+const BRANCHES=[
+  {id:'rodo',name:'Rodoviária',price:1000,g:230,wx:{sol:1,nublado:1,chuva:1.05,frio:1},blurb:'Rende igual com qualquer tempo: sempre tem alguém esperando um ônibus atrasado.'},
+  {id:'praia',name:'Praia do Farol',price:1500,g:380,wx:{sol:1.7,nublado:.95,chuva:.1,frio:.3},blurb:'Com sol é uma mina de ouro. Com chuva, só aparecem as gaivotas, e elas não pagam.'},
+  {id:'shop',name:'Shopping Lagoa',price:2200,g:480,wx:{sol:.75,nublado:1,chuva:1.45,frio:1.25},blurb:'Quando o tempo fecha, a cidade inteira se abriga lá dentro.'},
+  {id:'estadio',name:'Estádio Municipal',price:3000,g:640,wx:{sol:1.1,nublado:1,chuva:.8,frio:.9},dow:{2:2.2,5:2.3,6:2.3},off:.3,blurb:'Tem jogo às quartas, sábados e domingos. No resto da semana, só o gramado crescendo.'},
+  {id:'aero',name:'Aeroporto',price:4200,g:900,wx:{sol:1,nublado:1,chuva:1,frio:1},rep:.9,blurb:'Freguês com pressa e mala paga qualquer preço. Só aceitam marca com 4,5 estrelas.'}
+];
+const BLV=['','Carrinho','Quiosque','Loja'],BMULT=[0,1,1.6,2.2],JUVENAL=2000,CINE=16000;
+const CLIENTS=['o aniversário da Júlia (7 anos e muita opinião)','a reunião de condomínio do Edifício Girassol','o Cineclube dos Aposentados','o chá de bebê da Marlene','o campeonato de futebol de botão','a formatura do curso de crochê','a convenção de sósias do prefeito','a festa surpresa que todo mundo já sabe','o ensaio da banda de um homem só'];
+/* Álbum: troféus valem para sempre, mesmo recomeçando o jogo. Os secretos só mostram o nome depois de ganhos. */
+const TROPHIES=[
+  {id:'cem',name:'Cem saquinhos de fama',desc:'Vender 100 saquinhos no total.'},
+  {id:'mil',name:'Mil e uma pipocas',desc:'Vender 1.000 saquinhos no total.'},
+  {id:'rei',name:'Dia de rei',desc:'Lucrar R$ 300 em um único dia.'},
+  {id:'limpo',name:'Nem um milho perdido',desc:'Vender 30 ou mais e fechar o dia sem sobra na estufa, sem esgotar.'},
+  {id:'guia',name:'Vai para o guia!',desc:'Arrancar nota máxima da crítica do guia Sabor de Rua.'},
+  {id:'chuva',name:'Cantando na chuva',desc:'Vender 60 saquinhos em um dia de chuva.'},
+  {id:'juvenal',name:'Juvenal de cabeça baixa',desc:'Dividir o ponto com o Juvenal e deixar quase ninguém para ele.'},
+  {id:'fas',name:'Fã-clube oficial',desc:'Juntar 20 fregueses fiéis no mesmo ponto.'},
+  {id:'nomade',name:'Carrinho nômade',desc:'Vender nos três pontos na mesma semana.'},
+  {id:'doce',name:'Formiguinha',desc:'Vender 40 pipocas doces em um dia.'},
+  {id:'entrega',name:'Entrega em dia',desc:'Entregar 3 encomendas.'},
+  {id:'semana',name:'Semana de ouro',desc:'Fechar os sete dias de uma semana no lucro.'},
+  {id:'quiosque',name:'Chave do quiosque',desc:'Comprar o quiosque próprio.'},
+  {id:'filial',name:'Sócio de si mesmo',desc:'Abrir a primeira filial.'},
+  {id:'contrata',name:'Se não pode vencê-lo, contrate-o',desc:'Colocar o Juvenal na folha de pagamento.'},
+  {id:'rede',name:'A cidade cheira a pipoca',desc:'Ter as cinco filiais abertas.'},
+  {id:'magnata',name:'Magnata das Pipocas',desc:'Comprar o Cine Lagoa.'},
+  {id:'imperio',name:'Não sobrou esquina',desc:'Transformar as cinco filiais em lojas.'},
+  {id:'gaivota',name:'Freguesas de bico',desc:'Ver a filial da praia dar prejuízo num dia de chuva.',secret:true},
+  {id:'chef',name:'Chef de carrinho',desc:'Ter os três sabores especiais no cardápio.'},
+  {id:'garcom',name:'Garçom de calçada',desc:'Vender 50 refrigerantes em um dia.'},
+  {id:'nave',name:'Carrinho de outro planeta',desc:'Instalar todas as melhorias, incluindo as do modo livre.'},
+  {id:'halito',name:'Hálito de dragão',desc:'Vender 50 pipocas do dragão em um dia de frio.',secret:true},
+  {id:'esgotou',name:'Limpa-estoque',desc:'Esgotar tudo antes das três da tarde.',secret:true},
+  {id:'pombos',name:'Amigo dos pombos',desc:'Deixar 10 saquinhos de banquete para os pombos em um dia.',secret:true},
+  {id:'previsao',name:'O moço do tempo me deve uma',desc:'Ser enganado pela previsão cinco vezes.',secret:true}
+];
 const TALLY={
   feliz:['Adoraram a pipoca',1],doce:['Adoraram a doce',1],barato:['Acharam barato',1],
   rival:['Foram comprar no Juvenal',0],querDoce:['Queriam a doce e levaram salgada',0],querSal:['Queriam a salgada e levaram doce',0],
   caro:['Acharam caro e passaram direto',0],fila:['Desistiram ao ver a fila',0],demora:['Cansaram de esperar',0],
   esgotado:['Chegaram e tinha acabado',0],mantMenos:['Pediram mais manteiga',0],mantMais:['Acharam manteiga demais',0],
-  salMenos:['Pediram mais sal',0],salMais:['Acharam salgada demais',0],pouco:['Acharam o saquinho pequeno',0]
+  salMenos:['Pediram mais sal',0],salMais:['Acharam salgada demais',0],pouco:['Acharam o saquinho pequeno',0],
+  semBebida:['Queriam refrigerante e o isopor estava vazio',0]
 };
 const SKIN=['#F2C9A0','#D9A06B','#B97A4B','#8A5A3B','#F6D7B8','#6B4630'];
 const SHIRT=['#C92F25','#0F6B74','#E5A91B','#3F5BA9','#7A4E9E','#2E8B57','#E07A9A','#FFF6DF','#3A3340','#E8843C'];
 const HAIR=['#2A1420','#4A2C1A','#7A4A22','#C9A24B','#8C8C8C','#1B1B1B'];
 
+function themeFor(G,d){
+  if(d<=7)return null;
+  const w=Math.floor((d-1)/7);G.themes=G.themes||{};
+  if(G.themes[w]===undefined){const prev=G.themes[w-1];G.themes[w]=pick(THEMES.filter(t=>t.id!==prev&&!(t.rival&&G.juvenal))).id}
+  return THEMES.find(t=>t.id===G.themes[w])||null;
+}
+function locMult(G,d,locId){const th=themeFor(G,d);return th&&th.loc&&th.loc[locId]||1}
+function packPrice(G,p){const th=themeFor(G,G.day);return th&&th.corn&&p.item==='milho'?Math.round(p.price*th.corn):p.price}
 function eventFor(G,d){return d<=7?(FIXED_EVENTS[d]||null):(G.events[d]||null)}
 function eventMult(G,d,locId){const e=eventFor(G,d);return e&&(e.loc==='all'||e.loc===locId)?e.mult:1}
 /* O Juvenal vai atrás de evento e do ponto onde você vendeu ontem; foge de onde apanhou e mexe no preço conforme o resultado. */
 function ensureRival(G,d){
-  if(d!==G.day||d<(G.hard?1:3)||G.rival[d])return;
-  const e=eventFor(G,d),rv=G.rv,keys=Object.keys(LOCS);
+  if(G.juvenal||d!==G.day||d<(G.hard?1:3)||G.rival[d])return;
+  const e=eventFor(G,d),rv=G.rv,keys=Object.keys(LOCS),th=themeFor(G,d),sale=th&&th.rival||0;
   let loc,why=null;
-  if(e&&e.loc!=='all'&&Math.random()<.6)loc=e.loc;
-  else if(G.lastLoc&&Math.random()<.45){loc=G.lastLoc;why='follow'}
+  if(!sale&&e&&e.loc!=='all'&&Math.random()<.6)loc=e.loc;
+  else if(G.lastLoc&&Math.random()<(sale?.85:.45)){loc=G.lastLoc;why='follow'}
   else loc=pick(keys);
   if(rv.fled===d&&loc===G.lastLoc){loc=pick(keys.filter(k=>k!==G.lastLoc));why='fled'}
   const w=LOCS[loc].wtp;
-  G.rival[d]={loc,price:clamp(Math.round((w*rnd(.7,.9)+rv.off)*2)/2,Math.ceil(w)/2,Math.floor(w*1.9)/2),mood:rv.mood||null,why};
+  G.rival[d]={loc,price:clamp(Math.round((w*rnd(.7,.9)+rv.off+sale)*2)/2,Math.ceil(w)/2,Math.floor(w*1.9)/2),mood:rv.mood||null,why};
   rv.mood=null;
 }
 const brl=v=>'R$ '+v.toFixed(2).replace('.',',');
@@ -376,6 +466,7 @@ function ensureDay(G,d){
   if(G.weather[d]){ensureRival(G,d);return}
   let w='nublado';
   if(d>1){const r=Math.random();w=r<.34?'sol':r<.64?'nublado':r<.84?'chuva':'frio'}
+  const th=themeFor(G,d);if(th&&th.wx){let r=Math.random();w=th.wx[0][0];for(const [k,pr] of th.wx){if((r-=pr)<0){w=k;break}}}
   G.weather[d]=w;
   let f=w;
   if(d>1&&Math.random()<(G.hard?.34:.2)){const o=Object.keys(WX).filter(k=>k!==w);f=pick(o)}
@@ -386,20 +477,28 @@ function ensureDay(G,d){
 }
 function prepStart(G){
   ensureDay(G,G.day);ensureDay(G,G.day+1);
-  G.bought={};G.spentBuy=0;G.spentUp=0;G.spentKiosk=0;G.note=null;G.helper=false;
+  G.bought={};G.spentBuy=0;G.spentUp=0;G.spentKiosk=0;G.spentNet=0;G.note=null;G.helper=false;
   if(portions(G)<1&&G.cash<12){G.cash+=25;G.note='Caixa zerado e sem estoque. Sua tia emprestou R$ 25 para o milho, com um sermão de brinde.'}
   if(!locOpen(G,G.loc))G.loc='praca';
+  G.orderPrep=false;
+  const o=G.order;
+  if(o&&!o.ok&&o.day<G.day)G.order=null;
+  else if(o&&o.ok&&G.day>o.due){
+    G.order=null;G.rep=clamp(G.rep-.06,0,1);
+    G.note=(G.note?G.note+' ':'')+'Você furou a encomenda para '+o.who+'. A história correu o bairro e a fama caiu.';
+  }
+  if(G.free&&G.day>=10&&!G.order&&Math.random()<.35)offerOrder(G);
   G.morningCash=G.cash;G.phase='prep';
 }
 function newGame(hard){
-  const G={v:1,hard:!!hard,tut:hard?false:undefined,fans:{praca:0,parque:0,cinema:0},rv:{off:0},helper:false,day:1,cash:40,rep:.3,stock:{milho:1000,manteiga:200,sal:500,sacos:25,acucar:0},mix:0,rival:{},goals:{},best:{},kiosk:false,license:false,
+  const G={v:1,hard:!!hard,tut:hard?false:undefined,fans:{praca:0,parque:0,cinema:0},rv:{off:0},helper:false,day:1,cash:40,rep:.3,stock:{milho:1000,manteiga:200,sal:500,sacos:25,acucar:0,latas:0},mix:0,rival:{},goals:{},best:{},kiosk:false,license:false,
     recipe:{g:60,butter:2,salt:2},price:4,loc:'praca',upgrades:{},bought:{},spentBuy:0,spentUp:0,morningCash:40,
     weather:{},forecast:{},temp:{},events:{},history:[],phase:'prep',report:null,note:null,totalSold:0,free:false};
   prepStart(G);return G;
 }
 function migrate(G){
-  if(G.stock.acucar==null)G.stock.acucar=0;if(G.mix==null)G.mix=0;
-  G.rival=G.rival||{};G.goals=G.goals||{};G.best=G.best||{};G.fans=G.fans||{praca:0,parque:0,cinema:0};G.rv=G.rv||{off:0};
+  if(G.stock.acucar==null)G.stock.acucar=0;if(G.stock.latas==null)G.stock.latas=0;if(G.mix==null)G.mix=0;
+  G.rival=G.rival||{};G.goals=G.goals||{};G.best=G.best||{};G.themes=G.themes||{};G.trophies=G.trophies||{};G.fans=G.fans||{praca:0,parque:0,cinema:0};G.rv=G.rv||{off:0};
   if(G.license==null)G.license=!!(G.history[6]&&G.history[6].cash>=GOAL);
   if(G.phase==='prep')ensureRival(G,G.day);
   return G;
@@ -412,16 +511,34 @@ function covers(G,item){
   if(item==='manteiga')return r.butter?Math.floor(s.manteiga/(r.butter*5)):Infinity;
   if(item==='sal')return r.salt?Math.floor(s.sal/(r.salt*2)):Infinity;
   if(item==='acucar')return Math.floor(s.acucar/SUG);
+  if(item==='latas')return Infinity;
   return s.sacos;
 }
 function unitCost(G){const r=G.recipe;return r.g*ITEMS.milho.cost+r.butter*5*ITEMS.manteiga.cost+r.salt*2*ITEMS.sal.cost+ITEMS.sacos.cost}
 function unitCostSweet(G){return G.recipe.g*ITEMS.milho.cost+SUG*ITEMS.acucar.cost+ITEMS.sacos.cost}
-function buy(G,id){const p=PACKS.find(x=>x.id===id);if(!p||G.cash<p.price)return false;
-  G.cash-=p.price;G.stock[p.item]+=p.qty;G.bought[id]=(G.bought[id]||0)+1;G.spentBuy+=p.price;return true}
+function buy(G,id){const p=PACKS.find(x=>x.id===id),c=p&&packPrice(G,p);if(!p||G.cash<c)return false;
+  G.cash-=c;G.stock[p.item]+=p.qty;G.bought[id]=(G.bought[id]||0)+1;G.spentBuy+=c;return true}
 function unbuy(G,id){const p=PACKS.find(x=>x.id===id);if(!p||!G.bought[id]||G.stock[p.item]<p.qty)return false;
-  G.cash+=p.price;G.stock[p.item]-=p.qty;G.bought[id]--;G.spentBuy-=p.price;return true}
-function buyUpgrade(G,id){const u=UPG.find(x=>x.id===id);if(!u||G.upgrades[id]||G.cash<u.price)return false;
-  G.cash-=u.price;G.upgrades[id]=true;G.spentUp+=u.price;if(id==='tacho'){G.stock.acucar+=1000;if(!G.mix)G.mix=1}return true}
+  const c=packPrice(G,p);G.cash+=c;G.stock[p.item]-=p.qty;G.bought[id]--;G.spentBuy-=c;return true}
+function menuOn(G){return !!G.free&&G.day>=9}
+function upgVisible(G,u){return UPG.includes(u)||(menuOn(G)&&(!u.need||!!G.upgrades[u.need]))}
+function buyUpgrade(G,id){const u=UPG.concat(UPG2).find(x=>x.id===id);if(!u||!upgVisible(G,u)||G.upgrades[id]||G.cash<u.price)return false;
+  G.cash-=u.price;G.upgrades[id]=true;G.spentUp+=u.price;if(id==='tacho'){G.stock.acucar+=1000;if(!G.mix)G.mix=1}if(id==='isopor')G.stock.latas+=12;return true}
+/* Especial do dia: quanto a mais o freguês aceita pagar, conforme o ponto e o clima. */
+function specialMult(id,locId,wxk){
+  if(id==='queijo')return locId==='cinema'?1.22:1.1;
+  if(id==='dragao')return wxk==='frio'?1.28:wxk==='chuva'?1.22:wxk==='nublado'?1.08:.94;
+  if(id==='chocolate')return 1.25;
+  return 1;
+}
+function specialOwned(G,id){const sp=SPECIALS.find(x=>x.id===id);return !!(sp&&G.menu&&G.menu[id]&&(!sp.need||G.upgrades[sp.need]))}
+function specialToday(G){return menuOn(G)&&specialOwned(G,G.special)?SPECIALS.find(x=>x.id===G.special):null}
+function buySpecial(G,id){
+  const sp=SPECIALS.find(x=>x.id===id);
+  if(!sp||!menuOn(G)||(G.menu&&G.menu[id])||(sp.need&&!G.upgrades[sp.need])||G.cash<sp.price)return false;
+  G.cash-=sp.price;G.menu=G.menu||{};G.menu[id]=true;G.spentUp+=sp.price;if(!specialToday(G))G.special=id;return true;
+}
+function setSpecial(G,id){if(id&&!specialOwned(G,id))return false;G.special=id||null;return true}
 function sweetOn(G,D){return !!(G.upgrades.tacho&&G.mix>0&&!(D&&D.flags.noSugar))}
 function goalMet(G,g){return g.best?(G.best[g.best]||0)>=g.n:g.id==='guia'?!!G.best.guia:g.id==='fama'?G.rep>=.991:UPG.every(u=>G.upgrades[u.id])}
 function goalsDone(G){return GOALS.filter(g=>G.goals[g.id]!=null).length}
@@ -439,19 +556,103 @@ function buyKiosk(G){
   if(portions(G)<1&&G.cash<12){G.cash+=25;G.note='O quiosque levou o caixa todo. Sua tia emprestou R$ 25 para o milho.'}
   return true;
 }
+function branchLevel(G,id){return G.net&&G.net[id]||0}
+function branchCount(G){return BRANCHES.filter(b=>branchLevel(G,b.id)>0).length}
+function branchCost(G,id){const b=BRANCHES.find(x=>x.id===id),l=branchLevel(G,id);return l===0?b.price:l===1?Math.round(b.price*.5/50)*50:l===2?Math.round(b.price*.9/50)*50:null}
+/* Aparecem as filiais abertas e as duas próximas, para a lista crescer junto com a rede. */
+function branchVisible(G,id){return !!G.kiosk&&(branchLevel(G,id)>0||BRANCHES.filter(b=>!branchLevel(G,b.id)).slice(0,2).some(b=>b.id===id))}
+function short(G,c){return G.cash<c?'Faltam '+brl(c-G.cash)+' no caixa.':null}
+function branchBlock(G,id){
+  const b=BRANCHES.find(x=>x.id===id),l=branchLevel(G,id);
+  if(!b||!branchVisible(G,id))return 'Indisponível.';
+  if(l>=3)return 'Já é uma loja completa.';
+  if(b.rep&&!l&&G.rep<b.rep-1e-9)return 'A administração só aceita marca com 4,5 estrelas de fama.';
+  return short(G,branchCost(G,id));
+}
+function aunt(G,what){if(portions(G)<1&&G.cash<12){G.cash+=25;G.note=what+' levou o caixa todo. Sua tia emprestou R$ 25 para o milho.'}}
+function buyBranch(G,id){
+  if(branchBlock(G,id))return false;
+  const c=branchCost(G,id);G.cash-=c;G.net=G.net||{};G.net[id]=branchLevel(G,id)+1;G.spentNet=(G.spentNet||0)+c;aunt(G,'A filial');return true;
+}
+function juvenalBlock(G){
+  if(G.juvenal)return 'Ele já está na equipe.';
+  if(branchCount(G)<3)return 'Ele só aceita conversar com quem tiver 3 filiais.';
+  return short(G,JUVENAL);
+}
+function hireJuvenal(G){
+  if(juvenalBlock(G))return false;
+  G.cash-=JUVENAL;G.juvenal=true;G.juvenalDay=G.day;G.spentNet=(G.spentNet||0)+JUVENAL;
+  delete G.rival[G.day];delete G.rival[G.day+1];
+  const w=Math.floor((G.day-1)/7),th=themeFor(G,G.day);if(th&&th.rival)G.themes[w]=null;
+  aunt(G,'O contrato do Juvenal');return true;
+}
+function cineBlock(G){
+  if(G.cine)return 'O cinema já é seu.';
+  const n=branchCount(G);
+  if(n<5)return 'Falta'+(5-n>1?'m ':' ')+(5-n)+' filia'+(5-n>1?'is':'l')+' para o banco liberar o negócio.';
+  if(G.rep<.9-1e-9)return 'O dono só vende para marca com 4,5 estrelas de fama.';
+  return short(G,CINE);
+}
+function buyCine(G){
+  if(cineBlock(G))return false;
+  G.cash-=CINE;G.cine=true;G.cineDay=G.day;G.spentNet=(G.spentNet||0)+CINE;aunt(G,'O cinema');return true;
+}
+/* Resultado de uma filial no dia: venda bruta conforme o movimento, menos o custo fixo de equipe e aluguel. */
+function branchMult(G,b,wxk,d){
+  const th=themeFor(G,d);let m=b.wx[wxk];
+  if(b.dow)m*=b.dow[(d-1)%7]||b.off;
+  if(th&&th.br&&th.br[b.id]!=null)m*=th.br[b.id];
+  return m*(.5+.5*G.rep)*(G.juvenal?1.1:1);
+}
+function branchDay(G,b,wxk,d){
+  const th=themeFor(G,d),m=branchMult(G,b,wxk,d),v=Math.round(b.g*BMULT[branchLevel(G,b.id)]*(m*rnd(.88,1.12)-.32));
+  const tm=th&&th.br&&th.br[b.id],game=b.dow&&b.dow[(d-1)%7];
+  const why=tm===0?'parada pelo tema da semana':b.dow?(game?'dia de jogo':'sem jogo hoje'):b.wx[wxk]>=1.3?'o tempo ajudou':b.wx[wxk]<=.5?'o tempo espantou a freguesia':tm>1?'o tema da semana ajudou':tm<1?'o tema da semana atrapalhou':'';
+  return {id:b.id,name:b.name,v,why};
+}
+/* Média esperada por dia, para a ficha do império mostrar o que cada passo rende. */
+function branchAvg(G,id,lvl){
+  const b=BRANCHES.find(x=>x.id===id),wxp={sol:.34,nublado:.3,chuva:.2,frio:.16};let m=0;
+  for(const k in wxp)m+=wxp[k]*b.wx[k];
+  if(b.dow)m*=(Object.values(b.dow).reduce((a,v)=>a+v,0)+b.off*(7-Object.keys(b.dow).length))/7;
+  return Math.round(b.g*BMULT[lvl]*(m*(.5+.5*G.rep)*(G.juvenal?1.1:1)-.32)/10)*10;
+}
+function offerOrder(G){
+  const big=G.upgrades.turbo||G.kiosk,n=pick(big?[30,40,50,60]:[20,30]),sweet=!!G.upgrades.tacho&&Math.random()<.4;
+  G.order={who:pick(CLIENTS),n,sweet,pay:Math.round(n*rnd(3.4,5)/5)*5,due:G.day+pick([1,2,2,3]),day:G.day,ok:false};
+}
+/* Preparar a encomenda gasta estoque e atrasa a abertura do carrinho; a turbo e o ajudante encurtam o atraso. */
+function orderInfo(G){
+  const o=G.order;if(!o)return null;
+  const r=G.recipe,kg=v=>(v/1000).toFixed(1).replace('.',',')+' kg',need={milho:o.n*r.g,sacos:o.n,acucar:o.sweet?o.n*SUG:0};
+  const delay=Math.round(o.n*(G.upgrades.turbo?1.5:2.5)*(helperOn(G)?.6:1)/5)*5;
+  const left=Math.min(Math.floor((G.stock.milho-need.milho)/r.g),G.stock.sacos-need.sacos);
+  let block=null;
+  if(G.stock.milho<need.milho)block='Falta milho para a encomenda: ela leva '+kg(need.milho)+'.';
+  else if(G.stock.sacos<need.sacos)block='Faltam saquinhos para a encomenda: ela leva '+need.sacos+'.';
+  else if(G.stock.acucar<need.acucar)block='Falta açúcar para a encomenda: ela leva '+kg(need.acucar)+'.';
+  else if(left<1)block='Depois da encomenda não sobra pipoca para vender hoje. Compre mais milho e saquinhos.';
+  return {need,delay,left,block,opens:clock(delay)};
+}
+function orderAccept(G){if(!G.order||G.order.ok)return false;G.order.ok=true;return true}
+function orderDecline(G){if(!G.order||G.order.ok)return false;G.order=null;return true}
+function orderToggle(G){if(!G.order||!G.order.ok)return false;G.orderPrep=!G.orderPrep;return true}
+function sellable(G){return G.orderPrep&&G.order&&G.order.ok?Math.max(0,orderInfo(G).left):portions(G)}
+function rentOf(G,id){return id==='cinema'&&G.cine?0:LOCS[id].rent}
 function canOpen(G){
   const loc=LOCS[G.loc];
   if(!locOpen(G,G.loc))return 'Este ponto ainda não aceita o seu carrinho.';
   if(portions(G)<1)return 'Compre milho e saquinhos antes de abrir.';
-  const due=loc.rent+(helperOn(G)?WAGE:0);
+  if(G.orderPrep&&G.order&&G.order.ok){const i=orderInfo(G);if(i.block)return i.block}
+  const due=rentOf(G,G.loc)+(helperOn(G)?WAGE:0);
   if(G.cash<due)return 'Faltam '+brl(due-G.cash)+(helperOn(G)?' para o aluguel e a diária do ajudante.':' para o aluguel deste ponto.');
   return null;
 }
-function expectedTraffic(G,locId){return LOCS[locId].traffic*LOCS[locId].wx[G.forecast[G.day]]*eventMult(G,G.day,locId)}
+function expectedTraffic(G,locId){return LOCS[locId].traffic*LOCS[locId].wx[G.forecast[G.day]]*eventMult(G,G.day,locId)*locMult(G,G.day,locId)}
 
 function demand(G,locId){
   const f=G.forecast[G.day],up=G.upgrades;
-  let pi=.265*WX[f].crave*(.68+.6*G.rep)*(up.sign?1.22:1);
+  let pi=.265*WX[f].crave*(.68+.6*G.rep)*(up.neon?1.36:up.sign?1.22:1);
   if(up.awning&&(f==='chuva'||f==='sol'))pi*=1.18;
   if(G.kiosk)pi*=1.1;
   if(sweetOn(G)&&G.stock.acucar>=SUG)pi*=1+.4*LOCS[locId].sweet;
@@ -490,13 +691,14 @@ function planEvents(G,wxk){
   /* A crítica do guia é visita rara: nunca em dias seguidos, umas duas vezes por semana. */
   const crit=G.day-(G.lastCritic||-9)>=2&&Math.random()<.4,slot=Math.random()<.5?0:1;
   if(crit)G.lastCritic=G.day;
-  const pool=['bus'];if(wxk==='sol'||wxk==='nublado')pool.push('shower');
+  const th=themeFor(G,G.day),pool=th&&th.noBus?[]:['bus'];if(wxk==='sol'||wxk==='nublado')pool.push('shower');
   const out=[];
   [rnd(110,250),rnd(330,480)].forEach((t,i)=>{
     if(crit&&i===slot){out.push({type:'critic',at:Math.round(t)});return}
     const left=pool.filter(x=>!out.some(e=>e.type===x));
     if(left.length&&Math.random()<.8)out.push({type:pick(left),at:Math.round(t)});
   });
+  if(th&&th.bus&&!out.some(e=>e.type==='bus'))out.push({type:'bus',at:Math.round(rnd(180,420))});
   return out;
 }
 const WARN={
@@ -511,24 +713,48 @@ function fire(G,D,e){
   else if(e.type==='shower'){D.showerUntil=D.t+45;note(D,'Pancada de chuva. A rua esvaziou por uns minutos.');D.fx.push({k:'snd',id:'thunder'})}
   else spawn(G,D,{x:-40,dir:1,face:1,critic:true,pat:3,kid:false,hat:false,shirt:'#3A3340'});
 }
-function shout(G,D){if(D.ended||D.soldOut||D.shouts<1||D.t<D.shoutUntil)return false;D.shouts--;D.shoutUntil=D.t+30;return true}
-function extraBatch(G,D){if(D.ended||D.force||D.bin+(D.pop.on?D.pop.n:0)>=D.cap||possible(G,D)<1)return false;D.force=1;return true}
+function shout(G,D){if(D.ended||D.closing||D.soldOut||D.shouts<1||D.t<D.shoutUntil)return false;D.shouts--;D.shoutUntil=D.t+30;return true}
+function extraBatch(G,D){if(D.ended||D.closing||D.force||D.bin+(D.pop.on?D.pop.n:0)>=D.cap||possible(G,D)<1)return false;D.force=1;return true}
+/* Fechamento: o carrinho para de aceitar fila, atende quem já estava esperando e o dia só acaba quando a rua esvazia. */
+function closeUp(G,D){
+  if(D.ended||D.closing)return false;
+  D.closing=true;D.closeAt=D.t;D.shoutUntil=Math.min(D.shoutUntil,D.t);D.force=0;
+  for(const e of D.events){e.warned=true;e.done=true} /* fechou mais cedo: ônibus e crítica passam direto */
+  if(D.bus)D.bus.left=0;
+  const q=D.queue.length;
+  D.fx.push({k:'toast',text:D.soldOut?'Carrinho fechado. A rua vai para casa.':q?'Fechou! Ninguém mais entra na fila, mas quem já esperava ('+q+') ainda leva pipoca.':'Fechou! A rua vai para casa.'});
+  D.fx.push({k:'snd',id:'close'});
+  return true;
+}
 function startDay(G){
   const loc=LOCS[G.loc],up=G.upgrades,wxk=G.weather[G.day],wx=WX[wxk];
   const wage=helperOn(G)?WAGE:0;
-  G.cash-=loc.rent+wage;G.phase='day';
+  G.cash-=rentOf(G,G.loc)+wage;G.phase='day';
   const em=eventMult(G,G.day,G.loc);
   const w=[];let sum=0;for(let i=0;i<60;i++){const v=loc.curve(10+i/6+1/12);w.push(v);sum+=v}
-  const D={t:0,wx:wxk,temp:Math.round(rnd(wx.temp[0],wx.temp[1])),N:loc.traffic*loc.wx[wxk]*em*rnd(.93,1.07),w:w.map(v=>v/sum),
-    people:[],queue:[],bin:0,binS:0,rival:rivalAt(G,G.loc),cap:(up.turbo?12:8)+(G.kiosk?6:0),batch:up.turbo?6:3,popTime:up.turbo?14:20,pop:{on:false,t:0,n:0},serveT:0,
+  const D={t:0,th:themeFor(G,G.day),wx:wxk,temp:Math.round(rnd(wx.temp[0],wx.temp[1])),N:loc.traffic*loc.wx[wxk]*em*locMult(G,G.day,G.loc)*rnd(.93,1.07),w:w.map(v=>v/sum),
+    people:[],queue:[],bin:0,binS:0,rival:rivalAt(G,G.loc),cap:(up.turbo?12:8)+(G.kiosk?6:0)+(up.industrial?4:0),batch:up.turbo?(up.industrial?9:6):3,popTime:up.turbo?14:20,pop:{on:false,t:0,n:0},serveT:0,
     spawnAcc:Math.random(),idealB:clamp(wx.butter+loc.bb,0,4),idealS:loc.salt,effButter:G.recipe.butter,effSalt:G.recipe.salt,
-    patience:(up.awning?80:55)+(G.kiosk?15:0),maxQ:wage?10:7,wage,serve:wage?1.8:SERVE,rvAt:rnd(190,300),fanT:[],fan0:G.fans[G.loc]||0,soldOut:false,soldOutAt:null,ended:false,evHere:em>1,rent:loc.rent,repStart:G.rep,
-    stats:{pass:0,interested:0,sold:0,sweet:0,revenue:0,fanUp:0,fanDown:0,tally:{}},fx:[],flags:{},shouts:3,shoutUntil:-1,force:0,events:planEvents(G,wxk),showerUntil:-1,bus:null,log:[]};
+    patience:(up.awning?80:55)+(G.kiosk?15:0),maxQ:wage?10:7,wage,serve:(wage?1.8:SERVE)*(up.maquininha?.8:1),sp:(specialToday(G)||{}).id||null,spCost:(specialToday(G)||{}).cost||0,rvAt:rnd(190,300),fanT:[],fan0:G.fans[G.loc]||0,soldOut:false,soldOutAt:null,ended:false,evHere:em>1,rent:rentOf(G,G.loc),repStart:G.rep,
+    stats:{pass:0,interested:0,sold:0,sweet:0,revenue:0,fanUp:0,fanDown:0,drinks:0,drinkRev:0,spN:0,spCost:0,tally:{}},fx:[],flags:{},shouts:3,shoutUntil:-1,force:0,events:planEvents(G,wxk),showerUntil:-1,bus:null,log:[]};
   if(wxk!==G.forecast[G.day])D.fx.push({k:'toast',text:'A previsão errou: o dia virou '+wx.label.toLowerCase()+'. O moço do tempo mandou um abraço.'});
   if(D.rival)D.fx.push({k:'toast',text:'O Juvenal montou o carrinho aqui do lado, a '+brl(D.rival.price)+'.'});
   /* Fregueses fiéis: boa parte aparece no dia, no ritmo de movimento do ponto. */
   for(let i=0;i<D.fan0;i++)if(Math.random()<.7){let r=Math.random(),k=0;while(k<54&&(r-=D.w[k])>0)k++;D.fanT.push((k+Math.random())*10)}
   D.fanT.sort((a,b)=>a-b);
+  if(G.orderPrep&&G.order&&G.order.ok){
+    const o=G.order,i=orderInfo(G);
+    if(!i.block){
+      G.stock.milho-=i.need.milho;G.stock.sacos-=i.need.sacos;
+      if(o.sweet)G.stock.acucar-=i.need.acucar;
+      else{G.stock.manteiga=Math.max(0,G.stock.manteiga-o.n*G.recipe.butter*5);G.stock.sal=Math.max(0,G.stock.sal-o.n*G.recipe.salt*2)}
+      G.cash+=o.pay;G.rep=clamp(G.rep+.015,0,1);G.ordersDone=(G.ordersDone||0)+1;G.order=null;
+      D.t=i.delay;D.order={who:o.who,n:o.n,pay:o.pay};D.fanT=D.fanT.filter(t=>t>D.t);
+      for(const e of D.events)if(e.at<D.t+70)e.at=Math.round(D.t+70+Math.random()*40);
+      note(D,'Encomenda entregue para '+o.who+': '+brl(o.pay)+' no caixa.');
+    }
+  }
+  G.orderPrep=false;
   const sw=flavor(G,D);let n=Math.min(D.batch,possible(G,D));if(sw)n=Math.min(n,Math.floor(G.stock.acucar/SUG));
   if(n>0){popBatch(G,D,n,sw);D.bin=n;if(sw)D.binS=n}
   return D;
@@ -542,7 +768,7 @@ function say(p,key,tone,chance){
 }
 function tally(D,key){D.stats.tally[key]=(D.stats.tally[key]||0)+1}
 function spawn(G,D,o){
-  const dir=Math.random()<.5?1:-1,kid=Math.random()<(G.loc==='parque'?.32:.08),y=rnd(LANE_A,LANE_B);
+  const dir=Math.random()<.5?1:-1,kid=Math.random()<(G.loc==='parque'?.32:.08)+(D.th&&D.th.kids||0),y=rnd(LANE_A,LANE_B);
   const p={x:dir>0?-40:W+40,y,ly:y,dir,face:dir,sp:rnd(8,11)*(kid?.9:1),st:'walk',kid,ph:rnd(0,6),
     decided:false,wtp:0,wait:0,pat:rnd(.8,1.25),moving:true,hasBag:false,bub:null,critic:false,tour:false,
     skin:pick(SKIN),shirt:pick(SHIRT),hair:pick(HAIR),hat:Math.random()<.18};
@@ -550,6 +776,7 @@ function spawn(G,D,o){
   D.people.push(p);D.stats.pass++;return p;
 }
 function decide(G,D,p){
+  if(D.closing){if(!p.critic)say(p,'fechou','idle',.22);return}
   const up=G.upgrades,wx=WX[D.wx],loc=LOCS[G.loc],rain=D.t<D.showerUntil;
   if(p.critic){
     D.stats.interested++;
@@ -557,8 +784,8 @@ function decide(G,D,p){
     p.wtp=loc.wtp*(.86+.36*G.rep)*1.15;D.queue.push(p);p.st='join';p.wait=0;return;
   }
   const rv=p.fan?null:D.rival;
-  p.sweet=sweetOn(G,D)&&Math.random()<loc.sweet+(p.kid?.2:0);
-  let pi=.265*wx.crave*(.68+.6*G.rep)*(up.sign?1.22:1);
+  p.sweet=sweetOn(G,D)&&Math.random()<loc.sweet+(p.kid?.2:0)+(D.sp==='chocolate'?.1:0);
+  let pi=.265*wx.crave*(.68+.6*G.rep)*(up.neon?1.36:up.sign?1.22:1);
   if(up.awning&&(D.wx==='chuva'||D.wx==='sol'||rain))pi*=1.18;else if(rain)pi*=.8;
   if(D.t<D.shoutUntil)pi*=1.7;
   if(p.tour)pi*=1.5;
@@ -568,7 +795,7 @@ function decide(G,D,p){
   D.stats.interested++;
   if(D.soldOut){tally(D,'esgotado');say(p,'esgotado','bad',.7);G.rep=clamp(G.rep-.002,0,1);loseFan(G,D,p);if(rv)goRival(D,p);return}
   if(rv&&Math.random()<rivalPull(G,rv,D.t<D.shoutUntil,p.sweet)){tally(D,'rival');say(p,'rival','bad',.5);goRival(D,p);return}
-  p.wtp=loc.wtp*(.55+.0075*G.recipe.g)*(.86+.36*G.rep)*(p.fan?rnd(.95,1.4):rnd(.7,1.35))*(D.evHere?1.08:1)*(p.sweet?1.15:1);
+  p.wtp=loc.wtp*(.55+.0075*G.recipe.g)*(.86+.36*G.rep)*(p.fan?rnd(.95,1.4):rnd(.7,1.35))*(D.evHere?1.08:1)*(p.sweet?1.15:1)*(D.th&&D.th.wtp||1)*(D.sp&&(D.sp==='chocolate')===!!p.sweet?specialMult(D.sp,G.loc,D.wx):1);
   if(G.price>p.wtp){tally(D,'caro');say(p,p.fan?'fanCaro':'caro','bad',p.fan?1:.65);loseFan(G,D,p);if(G.price>p.wtp*1.3)G.rep=clamp(G.rep-.001,0,1);if(rv&&rv.price<=p.wtp)goRival(D,p);return}
   if(D.queue.length>=D.maxQ){tally(D,'fila');say(p,'fila','bad',.8);if(rv)goRival(D,p);return}
   D.queue.push(p);p.st='join';p.wait=0;
@@ -594,7 +821,13 @@ function sell(G,D,p){
   const g=G.recipe.g,on=sweetOn(G,D),sw=p.sweet?D.binS>0:D.bin-D.binS<=0||(D.binS>0&&!on&&!p.critic);
   D.bin--;if(sw){D.binS--;D.stats.sweet++}p.bagS=sw;G.stock.sacos--;G.cash+=G.price;D.stats.sold++;D.stats.revenue+=G.price;
   D.queue.shift();p.st='walk';p.face=p.dir;p.hasBag=true;
-  D.fx.push({k:'sale',v:G.price});
+  let more=0;
+  if(D.sp&&!p.critic&&(D.sp==='chocolate')===sw){G.cash-=D.spCost;D.stats.spN++;D.stats.spCost+=D.spCost}
+  if(G.upgrades.isopor&&!p.critic&&Math.random()<Math.min(.8,DRINK_P[D.wx]*(D.th&&D.th.id==='calor'?1.3:1))){
+    if(G.stock.latas>0){G.stock.latas--;G.cash+=DRINK;D.stats.drinks++;D.stats.drinkRev+=DRINK;more=DRINK}
+    else tally(D,'semBebida');
+  }
+  D.fx.push({k:'sale',v:G.price+more});
   if(p.critic){
     const cb=D.effButter-D.idealB,cs=D.effSalt-D.idealS,dear=G.price>p.wtp;
     let sc=1-.22*Math.abs(cb)-.2*Math.abs(cs);if(g>=80)sc+=.07;if(g<=40)sc-=.12;if(dear)sc-=.15;if(sw)sc=.78;
@@ -626,11 +859,11 @@ function step(G,D,dt){
   if(D.ended)return;
   CUR=D;
   D.t+=dt;
-  if(D.t<DAY_MIN-25){
+  if(D.t<DAY_MIN-25&&!D.closing){
     D.spawnAcc+=D.N*D.w[Math.min(59,Math.floor(D.t/10)+1)]*dt/10*rnd(.4,1.6)*(D.t<D.showerUntil?.45:1);
     while(D.spawnAcc>=1){D.spawnAcc-=1;spawn(G,D)}
   }
-  while(D.fanT.length&&D.fanT[0]<=D.t){D.fanT.shift();spawn(G,D,{fan:true,kid:false,pat:1.4})}
+  while(!D.closing&&D.fanT.length&&D.fanT[0]<=D.t){D.fanT.shift();spawn(G,D,{fan:true,kid:false,pat:1.4})}
   if(D.rival&&!D.rvDone&&D.t>=D.rvAt){
     D.rvDone=true;const rv=D.rival,w=LOCS[G.loc].wtp;
     const sh=D.stats.interested>=8?(D.stats.tally.rival||0)/D.stats.interested:null;
@@ -648,7 +881,7 @@ function step(G,D,dt){
   if(D.pop.on){}
   else{
     const q0=D.queue[0],miss=sweetOn(G,D)&&q0&&(q0.sweet?D.binS===0:D.bin===D.binS&&G.mix<4);
-    if(D.bin<D.cap&&(D.force||D.bin<D.queue.length+(D.t>DAY_MIN-45?0:2)||miss)){
+    if(D.bin<D.cap&&(D.force||D.bin<D.queue.length+(D.closing||D.t>DAY_MIN-45?0:2)||miss)){
       let sw=flavor(G,D);if(miss&&sweetOn(G,D))sw=!!q0.sweet;
       let n=Math.min(D.batch,possible(G,D),D.cap-D.bin);if(sw)n=Math.min(n,Math.floor(G.stock.acucar/SUG));
       if(n>0){popBatch(G,D,n,sw);D.pop.on=true;D.pop.t=0;D.pop.n=n;D.pop.sweet=sw}
@@ -657,7 +890,7 @@ function step(G,D,dt){
   }
   for(const p of D.people){
     if(p.st==='walk'){
-      p.x+=p.dir*p.sp*dt*(p.y<p.ly-1?.25:1);p.ph+=dt*1.6;p.moving=true;
+      p.x+=p.dir*p.sp*dt*(p.y<p.ly-1?.25:1)*(D.closing?1.5:1);p.ph+=dt*1.6;p.moving=true;
       if(p.y!==p.ly){const m=p.sp*1.1*dt;p.y+=clamp(p.ly-p.y,-m,m)}
       if(!p.decided&&((p.dir>0&&p.x>=CART_X-360)||(p.dir<0&&p.x<=CART_X+130))){p.decided=true;decide(G,D,p)}
       if(p.x<-70||p.x>W+70)p.gone=true;
@@ -684,19 +917,24 @@ function step(G,D,dt){
     D.fx.push({k:'toast',text:'Esgotou! Sem estoque, o carrinho fecha mais cedo.'});D.fx.push({k:'snd',id:'bad'});
   }
   if(D.people.length>40||D.people.some(p=>p.gone))D.people=D.people.filter(p=>!p.gone);
-  if(D.t>=DAY_MIN||(D.soldOut&&D.t>D.soldOutAt+25))D.ended=true;
+  if(!D.closing&&(D.t>=DAY_MIN||(D.soldOut&&D.t>D.soldOutAt+25)))closeUp(G,D);
+  if(D.closing&&((!D.queue.length&&!D.people.length)||D.t>=D.closeAt+200))D.ended=true;
 }
 function clock(t){const m=600+Math.min(DAY_MIN,Math.max(0,t));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0')}
 function endDay(G,D){
   let melt=0;
   if(!G.upgrades.cooler){melt=Math.floor(G.stock.manteiga/2/5)*5;G.stock.manteiga-=melt}
-  const profit=D.stats.revenue-D.rent-D.wage-G.spentBuy-G.spentUp;
+  const net=[];let netTotal=0;
+  for(const b of BRANCHES)if(branchLevel(G,b.id)){const r=branchDay(G,b,D.wx,G.day);net.push(r);netTotal+=r.v}
+  G.cash+=netTotal;G.netEarned=(G.netEarned||0)+netTotal;G.netLast=net.length?netTotal:null;
+  const op=D.order?D.order.pay:0,own=D.stats.revenue+D.stats.drinkRev-D.stats.spCost+op-D.rent-D.wage-G.spentBuy-G.spentUp,profit=own+netTotal;
   const R={day:G.day,wx:D.wx,temp:D.temp,forecastMiss:D.wx!==G.forecast[G.day],loc:G.loc,sold:D.stats.sold,pass:D.stats.pass,
     interested:D.stats.interested,revenue:D.stats.revenue,rent:D.rent,buys:G.spentBuy,ups:G.spentUp,profit,
     cashStart:G.morningCash,cashEnd:G.cash,repStart:D.repStart,repEnd:G.rep,tally:D.stats.tally,waste:D.bin,melt,
-    soldOutAt:D.soldOutAt===null?null:clock(D.soldOutAt),closedAt:clock(D.t),price:G.price,log:D.log,turbo:!!G.upgrades.turbo,
+    soldOutAt:D.soldOutAt===null?null:clock(D.soldOutAt),closedAt:clock(D.closeAt===undefined?D.t:D.closeAt),price:G.price,log:D.log,turbo:!!G.upgrades.turbo,
     sweet:D.stats.sweet,rival:D.rival?D.rival.price:null,kiosk:G.spentKiosk||0,won:[],prize:0,
-    wage:D.wage,fans:G.fans[G.loc]||0,fanUp:D.stats.fanUp,fanDown:D.stats.fanDown};
+    wage:D.wage,fans:G.fans[G.loc]||0,fanUp:D.stats.fanUp,fanDown:D.stats.fanDown,order:D.order||null,trophies:[],own,net,netTotal,invest:G.spentNet||0,
+    drinks:D.stats.drinks,drinkRev:D.stats.drinkRev,spN:D.stats.spN,spCost:D.stats.spCost,special:D.sp};
   if(D.rival){const share=(D.stats.tally.rival||0)/Math.max(1,D.stats.interested),rv=G.rv;
     if(share<.2){rv.off=Math.max(-1.5,rv.off-.5);rv.mood='down';rv.fled=G.day+1}
     else if(share>.3){rv.off=Math.min(1,rv.off+.5);rv.mood='up'}}
@@ -709,7 +947,26 @@ function endDay(G,D){
     R.cashEnd=G.cash;
   }
   G.totalSold+=D.stats.sold;G.history.push({day:G.day,cash:G.cash,profit,sold:D.stats.sold});
+  R.trophies=awardTrophies(G,D,R);
   G.report=R;G.phase='report';return R;
+}
+function awardTrophies(G,D,R){
+  const t=G.trophies=G.trophies||{},s=G.tstat=G.tstat||{miss:0,wk:-1,locs:{}},won=[];
+  if(R.forecastMiss)s.miss++;
+  const w=Math.floor((G.day-1)/7);if(s.wk!==w){s.wk=w;s.locs={}}
+  if(R.sold>0)s.locs[G.loc]=1;
+  const share=D.rival?(D.stats.tally.rival||0)/Math.max(1,D.stats.interested):null,wk=G.history.slice(-7);
+  const lv=BRANCHES.map(b=>branchLevel(G,b.id));
+  const C={cem:G.totalSold>=100,mil:G.totalSold>=1000,rei:R.own>=300,limpo:R.waste===0&&R.sold>=30&&!R.soldOutAt,guia:!!D.flags.criticMax,
+    chuva:D.wx==='chuva'&&R.sold>=60,juvenal:share!==null&&share<.15&&D.stats.interested>=40,fas:Object.values(G.fans).some(v=>v>=20),
+    nomade:Object.keys(s.locs).length>=3,doce:R.sweet>=40,entrega:(G.ordersDone||0)>=3,
+    semana:G.day%7===0&&wk.length===7&&wk[0].day===G.day-6&&wk.every(h=>h.profit>0),quiosque:!!G.kiosk,
+    filial:lv.some(v=>v>0),contrata:!!G.juvenal,rede:lv.every(v=>v>0),magnata:!!G.cine,imperio:lv.every(v=>v>=3),
+    gaivota:D.wx==='chuva'&&R.net.some(r=>r.id==='praia'&&r.v<0),
+    chef:SPECIALS.every(x=>G.menu&&G.menu[x.id]),garcom:R.drinks>=50,nave:UPG.concat(UPG2).every(u=>G.upgrades[u.id]),halito:D.sp==='dragao'&&D.wx==='frio'&&R.spN>=50,
+    esgotou:D.soldOutAt!==null&&D.soldOutAt<300,pombos:R.waste>=10,previsao:s.miss>=5};
+  for(const tr of TROPHIES)if(!t[tr.id]&&C[tr.id]){t[tr.id]=G.day;won.push(tr.id)}
+  return won;
 }
 function nextDay(G){G.day++;if(G.day>7)G.free=true;G.report=null;prepStart(G)}
 function insight(R){
@@ -734,8 +991,11 @@ function insight(R){
   return 'Pipoca no ponto e preço justo. A fama agradece.';
 }
 return {W,CART_X,Q_Y,DAY_MIN,GOAL,DAYS,WX,LOCS,ITEMS,PACKS,UPG,TALLY,newGame,prepStart,eventFor,eventMult,locOpen,portions,covers,
-  unitCost,buy,unbuy,buyUpgrade,canOpen,expectedTraffic,startDay,step,endDay,nextDay,insight,clock,clamp,shout,extraBatch,possible,demand,idealRecipe,
-  SUG,PRIZE,LICENSE,RX,RY,GOALS,WAGE,HARD_GOAL,goalOf,helperOn,migrate,unitCostSweet,sweetOn,rivalAt,goalsDone,kioskPrice,kioskBlock,buyKiosk};
+  unitCost,buy,unbuy,buyUpgrade,canOpen,expectedTraffic,startDay,step,endDay,nextDay,insight,clock,clamp,shout,extraBatch,closeUp,possible,demand,idealRecipe,
+  SUG,PRIZE,LICENSE,RX,RY,GOALS,WAGE,HARD_GOAL,goalOf,helperOn,migrate,unitCostSweet,sweetOn,rivalAt,goalsDone,kioskPrice,kioskBlock,buyKiosk,
+  UPG2,SPECIALS,DRINK,DRINK_P,menuOn,upgVisible,specialMult,specialOwned,specialToday,buySpecial,setSpecial,
+  BRANCHES,BLV,JUVENAL,CINE,branchLevel,branchCount,branchCost,branchVisible,branchBlock,buyBranch,juvenalBlock,hireJuvenal,cineBlock,buyCine,branchAvg,rentOf,
+  THEMES,TROPHIES,themeFor,locMult,packPrice,orderInfo,orderAccept,orderDecline,orderToggle,sellable};
 })();
 </script>
 
@@ -749,7 +1009,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INK='#2A1420',KERNEL='#FFF6DF',TOMATO='#C92F25',BUTTER='#F7C531',TEAL='#0F6B74',CARAMEL='#E39A3B',RIVAL='#3F5BA9';
 const money=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const signed=v=>(Math.abs(v)<.005?'':v<0?'−':'+')+money(Math.abs(v));
-const qty=(item,v)=>item==='sacos'?v+' un':v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' kg':v+' g';
+const qty=(item,v)=>item==='sacos'||item==='latas'?v+' un':v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' kg':v+' g';
 const starsHtml=rep=>`<span class="stars" role="img" aria-label="Fama ${(rep*5).toFixed(1).replace('.',',')} de 5">★★★★★<i style="width:${(rep*100).toFixed(0)}%">★★★★★</i></span>`;
 const ICON={
   sol:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#F7C531"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
@@ -904,9 +1164,11 @@ const Snd=(()=>{
   };
 })();
 document.addEventListener('visibilitychange',()=>Snd.hide(document.hidden));
+document.addEventListener('toggle',e=>{if(e.target.closest&&e.target.closest('#album'))albumOpen=e.target.open},true);
 
-let G,D=null,speed=1,paused=false,resetArmed=false,hardArmed=false;
-let amb=[],floats=[],parts=[],clouds=[],liveT=0;
+let G,D=null,speed=1,paused=false,resetArmed=false,hardArmed=false,albumOpen=false;
+let amb=[],floats=[],parts=[],clouds=[],fest=[],liveT=0;
+function party(n){if(RM)return;for(let i=0;i<n;i++)fest.push({x:Math.random()*Sim.W,y:-20-Math.random()*260,vx:(Math.random()-.5)*60,vy:90+Math.random()*120,r:4+Math.random()*4,l:5})}
 
 /* ---------- persistência ---------- */
 let checkpoint=null;
@@ -921,20 +1183,21 @@ function renderHUD(){
     <h1 class="logo">Popcorn Tycoon<small>${dayLabel()}</small></h1>
     <div class="stat"><span class="k">Caixa</span><span class="v num" id="hud-cash">${money(G.cash)}</span></div>
     <div class="stat"><span class="k">Fama</span><span id="hud-rep">${starsHtml(G.rep)}</span></div>
-    ${G.free?`<div class="stat"><span class="k">Modo livre · metas</span><span class="v num">${Sim.goalsDone(G)} de ${Sim.GOALS.length}</span></div>`:
+    ${G.cine?'<div class="stat"><span class="k">Império</span><span class="v">Magnata</span></div>':G.kiosk?`<div class="stat"><span class="k">Império</span><span class="v num">${Sim.branchCount(G)} de 5 filiais</span></div>`:
+    G.free?`<div class="stat"><span class="k">Modo livre · metas</span><span class="v num">${Sim.goalsDone(G)} de ${Sim.GOALS.length}</span></div>`:
     `<div class="stat goal"><span class="k">Meta da semana: ${money(Sim.goalOf(G))}</span>
       <div class="bar" role="img" aria-label="Progresso da meta"><i id="hud-bar" style="width:${pct}%"></i></div></div>`}
     <button class="btn snd" data-act="sound" data-k="sound" aria-label="Som: ${['sem som','só efeitos','som e música'][Snd.level]}. Clique para mudar."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>${Snd.level===2?'<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':Snd.level===1?'<path d="M16.5 8.5a5 5 0 0 1 0 7"/>':'<path d="M17 9l5 6M22 9l-5 6"/>'}</svg>${['Sem som','Só efeitos','Som e música'][Snd.level]}</button>`;
 }
 function renderChip(){
-  if(G.phase==='day'&&D){$('chip').innerHTML=`${ICON[D.wx]}<span class="clock num" id="clock">${Sim.clock(D.t)}</span><span class="wxl">${Sim.WX[D.wx].label}, ${D.temp} °C</span>`}
+  if(G.phase==='day'&&D){$('chip').innerHTML=`${ICON[D.wx]}<span class="clock num" id="clock">${Sim.clock(D.t)}</span><span class="wxl" id="wxl">${Sim.WX[D.wx].label}, ${D.temp} °C</span>`}
   else if(G.phase==='report'){const R=G.report;$('chip').innerHTML=`${ICON[R.wx]}<span>Carrinho fechado · ${Sim.LOCS[R.loc].name}</span>`}
   else{const f=G.forecast[G.day];$('chip').innerHTML=`${ICON[f]}<span>Antes de abrir · ${Sim.LOCS[G.loc].name}</span>`}
 }
 function renderCta(){
   const el=$('cta');el.hidden=G.phase==='day';
   if(G.phase==='prep'){
-    const n=Sim.portions(G),cost=Sim.unitCost(G),why=Sim.canOpen(G);
+    const n=Sim.sellable(G),cost=Sim.unitCost(G),why=Sim.canOpen(G),oi=G.orderPrep&&G.order?Sim.orderInfo(G):null;
     const ns=Math.ceil(n*(Sim.sweetOn(G)&&G.stock.acucar>=Sim.SUG?1-G.mix/4:1)),cb=Sim.covers(G,'manteiga'),cs=Sim.covers(G,'sal');
     const co=coach(),[lo,hi]=Sim.demand(G,G.loc);el.classList.toggle('focus',!!co&&co.cur==='open');
     let extra='';
@@ -943,7 +1206,7 @@ function renderCta(){
     else if(n>0&&cb<ns)extra=`<br><span class="warn">A manteiga só dá para ${cb}. O resto sai seco.</span>`;
     else if(n>0&&cs<ns)extra=`<br><span class="warn">O sal só dá para ${cs}. O resto sai sem tempero.</span>`;
     el.innerHTML=`<div class="sum">${why?`<span class="badtxt">${why}</span>`:
-      `Estoque para <b>${n}</b> saquinhos<span class="extra"> · custo <b>${money(cost)}</b> · lucro <b>${money(G.price-cost)}</b> em cada um${Sim.helperOn(G)?` · ajudante <b>${money(Sim.WAGE)}</b>`:''}</span>${extra}`}</div>
+      `Estoque para <b>${n}</b> saquinhos<span class="extra"> · custo <b>${money(cost)}</b> · lucro <b>${money(G.price-cost)}</b> em cada um${Sim.helperOn(G)?` · ajudante <b>${money(Sim.WAGE)}</b>`:''}</span>${oi?`<br>Encomenda primeiro: o carrinho abre às <b>${oi.opens}</b>.`:''}${extra}`}</div>
       <button class="btn primary" data-act="open" data-k="open" ${why?'disabled':''}>Abrir o carrinho</button>`;
   }else if(G.phase==='day'){
     el.classList.remove('focus');el.innerHTML='';
@@ -956,12 +1219,16 @@ function renderCta(){
 function renderNews(){
   const el=$('news');
   if(G.phase==='prep'){
-    const f=G.forecast[G.day],ev=Sim.eventFor(G,G.day),ev2=Sim.eventFor(G,G.day+1),rv=G.rival[G.day];
+    const f=G.forecast[G.day],ev=Sim.eventFor(G,G.day),ev2=Sim.eventFor(G,G.day+1),rv=G.rival[G.day],th=Sim.themeFor(G,G.day);
     el.hidden=false;
     el.innerHTML=`<header><h2>Jornal da manhã</h2><span class="hint">A previsão acerta ${G.hard?'2 em cada 3':'4 em cada 5'} dias</span></header>
       <div class="fc">${ICON[f]}<div><b>${Sim.WX[f].label}, ${G.temp[G.day]} °C</b><div class="hint">Previsão para hoje</div></div></div>
       <ul>
         ${G.note?`<li class="ev"><b>Recado</b>${G.note}</li>`:''}
+        ${th?`<li class="ev"><b>${G.seenTheme?'Tema da semana':'Novidade: semana temática'} · ${th.name}</b>${th.blurb}${th.net&&Sim.branchCount(G)?' Na rede: '+th.net+'.':''}${G.seenTheme?'':' No modo livre, cada semana sorteia um tema que muda as regras.'}</li>`:''}
+        ${G.kiosk&&!G.seenNet&&G.kioskDay!==G.day?'<li class="ev"><b>Novidade: a rede de filiais</b>Com o quiosque de pé, dá para abrir filiais pela cidade. Elas vendem sozinhas e mandam o resultado todo fim de dia. A ficha Império da pipoca fica mais abaixo.</li>':''}
+        ${Sim.menuOn(G)&&!G.seenMenu?'<li class="ev"><b>Novidade: cardápio e equipamentos</b>Chegaram sabores especiais, refrigerante gelado e equipamentos melhores para o carrinho. Ficam nas fichas Cardápio e Melhorias do carrinho.</li>':''}
+        ${G.order&&!G.order.ok&&!G.seenOrder?'<li class="ev"><b>Novidade: encomendas</b>Chegou um pedido grande, com prazo. Dá para aceitar ou recusar na primeira ficha da lista.</li>':''}
         ${ev?`<li class="ev"><b>Hoje: ${ev.title}</b>${ev.blurb}</li>`:''}
         ${G.free&&!G.kiosk&&!Sim.kioskBlock(G)?'<li class="ev"><b>O quiosque está ao seu alcance</b>Três metas cumpridas e caixa suficiente. O botão de compra fica na lista de metas, mais abaixo.</li>':
           G.free&&!G.seenGoals?`<li class="ev"><b>Novidade: metas do modo livre</b>Cada meta cumprida paga ${money(Sim.PRIZE)}. Com três delas a prefeitura libera a compra do quiosque. A lista fica mais abaixo.</li>`:''}
@@ -982,9 +1249,9 @@ function renderGoals(){
   if(!show){el.innerHTML='';return}
   const why=Sim.kioskBlock(G);
   el.innerHTML=`<header><h2>Metas do modo livre</h2><span class="hint num">Cada meta paga ${money(Sim.PRIZE)}</span></header>
-    <ul>${Sim.GOALS.map(g=>{const ok=G.goals[g.id]!=null;
+    <ul>${Sim.GOALS.filter(g=>!G.kiosk||G.goals[g.id]==null).map(g=>{const ok=G.goals[g.id]!=null;
       return ok?`<li class="ok"><b>${g.name} · cumprida</b></li>`:`<li><b>${g.name}</b><span>${g.desc}${g.best?` <span class="num">Seu recorde: ${Math.min(g.n,G.best[g.best]||0)}.</span>`:''}</span></li>`}).join('')}</ul>
-    <div class="kiosk">${G.kiosk?`<b class="goodtxt">O quiosque é seu.</b><span class="hint">Estufa maior, mais gente repara e a fila espera com mais paciência.</span>
+    <div class="kiosk">${G.kiosk?`<span class="hint">${Sim.goalsDone(G)} de ${Sim.GOALS.length} metas cumpridas. O quiosque é seu: estufa maior, mais gente repara e a fila espera com mais paciência.</span>
       ${G.kioskDay===G.day?'':`<button class="btn link" data-act="hard" data-k="hard" style="align-self:flex-start">${hardArmed?'Clique de novo: apaga este jogo':'Recomeçar na semana difícil'}</button>`}`:
       `<div class="row"><div class="t"><b>Quiosque próprio</b><span class="hint">Estufa maior, mais gente repara e a fila espera com mais paciência. A prefeitura assina com 3 metas cumpridas.${G.license?'':' Sem a licença da semana de estreia, sai '+money(Sim.LICENSE)+' mais caro.'}</span></div>
         <div class="a"><button class="btn num" data-act="kiosk" data-k="kiosk" ${why?'disabled':''}>${money(Sim.kioskPrice(G))}</button></div></div>
@@ -1016,12 +1283,56 @@ function coach(){
 }
 const mixSeg=()=>`<div class="seg wide" role="group" aria-label="Parte doce das fornadas">${['0','¼','½','¾','Tudo'].map((l,i)=>
   `<button class="btn ${G.mix===i?'on':''}" data-act="mix:${i}" data-k="mix${i}" aria-pressed="${G.mix===i}">${l}</button>`).join('')}</div>`;
+function orderCard(){
+  const o=G.order;if(!o)return '';
+  const i=Sim.orderInfo(G),dn=Sim.DAYS[(o.due-1)%7].toLowerCase(),last=o.due===G.day,what=`${o.n} saquinhos de pipoca ${o.sweet?'doce':'salgada'}`;
+  if(!o.ok)return `<section class="card order"><header><h2>Encomenda na porta</h2><span class="hint num">Paga ${money(o.pay)}</span></header>
+    <p>Pedido para <b>${o.who}</b>: ${what}, ${last?'para <b>hoje</b>':`até <b>${dn}</b>`}.</p>
+    <p class="hint">Você escolhe em que manhã preparar; nesse dia o carrinho abre mais tarde. Aceitar e não entregar derruba a fama. A oferta só vale hoje.</p>
+    <div class="speed"><button class="btn on" data-act="order:yes" data-k="oyes">Aceitar a encomenda</button><button class="btn" data-act="order:no" data-k="ono">Recusar</button></div></section>`;
+  const uses=`Usa ${qty('milho',i.need.milho)} de milho${o.sweet?', '+qty('acucar',i.need.acucar)+' de açúcar':''} e ${o.n} saquinhos. O carrinho abre às ${i.opens} em vez de 10:00.`;
+  return `<section class="card order"><header><h2>Encomenda aceita</h2><span class="hint num">Paga ${money(o.pay)}</span></header>
+    <p>${what} para <b>${o.who}</b>, ${last?'<b class="warn">e hoje é o último dia</b>':`até <b>${dn}</b>`}.</p>
+    <div class="ctl helper"><div><b>Preparar hoje</b><div class="hint">${i.block?`<span class="warn">${i.block}</span>`:uses}${G.upgrades.turbo&&!G.helper&&!i.block?' Com o ajudante, atrasa menos.':''}</div></div>
+      <button class="btn num ${G.orderPrep?'on':''}" data-act="order:prep" data-k="oprep" aria-pressed="${!!G.orderPrep}">${G.orderPrep?'Vai preparar hoje':'Preparar hoje'}</button></div></section>`;
+}
+function renderEmpire(){
+  const el=$('empire'),show=!!G.kiosk&&G.phase==='prep';el.hidden=!show;
+  if(!show){el.innerHTML='';return}
+  const n=Sim.branchCount(G),btn=(act,k,label,why,price)=>`<div class="a"><button class="btn num" data-act="${act}" data-k="${k}" ${why?'disabled':''}>${label} · ${money(price)}</button></div>${why&&!/^Faltam R/.test(why)?`<span class="hint">${why}</span>`:''}`;
+  const rows=Sim.BRANCHES.filter(b=>Sim.branchVisible(G,b.id)).map(b=>{
+    const l=Sim.branchLevel(G,b.id),c=Sim.branchCost(G,b.id),why=Sim.branchBlock(G,b.id),gain=l<3?Sim.branchAvg(G,b.id,l+1)-(l?Sim.branchAvg(G,b.id,l):0):0;
+    return `<div class="row"><div class="t"><b>${b.name}${l?`<span class="lv">${Sim.BLV[l]}</span>`:''}</b>
+      <span class="hint">${b.blurb}${l<3?` <span class="num">${l?'Ampliar rende':'Rende'} uns ${money(gain)} ${l?'a mais ':''}por dia.</span>`:''}</span></div>
+      ${l<3?btn('branch:'+b.id,'br'+b.id,l===0?'Abrir':l===1?'Virar quiosque':'Virar loja',why,c):'<div class="a"><b class="goodtxt">Loja completa</b></div>'}</div>`}).join('');
+  const jv=G.juvenal?'<div class="row"><div class="t"><b>Juvenal, gerente regional</b><span class="hint">A rede rende 10% a mais e ele não monta mais carrinho do seu lado. Reclama do boné, mas usa.</span></div></div>':
+    n>=2?`<div class="row"><div class="t"><b>Contratar o Juvenal</b><span class="hint">Ninguém conhece a rua como ele. Como gerente regional, faz a rede render 10% a mais e nunca mais disputa freguesia com você.</span></div>
+      ${btn('juvenal','juv','Contratar',Sim.juvenalBlock(G),Sim.JUVENAL)}</div>`:'';
+  el.innerHTML=`<header><h2>Império da pipoca</h2><span class="hint num">${n?`${n} filia${n>1?'is':'l'}${G.netLast!=null?' · ontem: '+signed(G.netLast):''}`:'Filiais vendem sozinhas'}</span></header>
+    <div class="rows">${rows}${jv}</div>
+    <div class="row dream"><div class="t"><b>${G.cine?'O Cine Pipoca é seu':'O grande negócio: comprar o Cine Lagoa'}</b>
+      <span class="hint">${G.cine?'Você não paga mais aluguel na Porta do Cinema. O letreiro novo ficou uma beleza.':'O dono quer se aposentar e vende o cinema inteiro, com poltrona, cortina e fantasma. Só fecha negócio com quem tiver 5 filiais e 4,5 estrelas de fama.'}</span></div>
+      ${G.cine?'':btn('cine','cine','Comprar',Sim.cineBlock(G),Sim.CINE)}</div>`;
+}
+function renderAlbum(){
+  const el=$('album'),t=G.trophies||{},n=Sim.TROPHIES.filter(x=>t[x.id]).length,show=n>0&&G.phase!=='day';el.hidden=!show;
+  if(!show){el.innerHTML='';return}
+  el.innerHTML=`<details ${albumOpen?'open':''}><summary><h2>Álbum de troféus</h2><span class="hint num">${n} de ${Sim.TROPHIES.length}</span></summary>
+    <ul>${Sim.TROPHIES.map(x=>t[x.id]?`<li class="ok"><b>${x.name}</b><span>${x.desc}</span></li>`:
+      x.secret?'<li><b>Troféu secreto</b><span>Ninguém sabe como se ganha. Nem a Dona Neusa.</span></li>':`<li><b>${x.name}</b><span>${x.desc}</span></li>`).join('')}</ul></details>`;
+}
 function endingCard(){
   const d=G.kioskDay,title=d<=12?'Lenda da pipoca':d<=16?'Majestade da calçada':d<=22?'Dono do pedaço':'Devagar e sempre';
-  const best=G.history.length?G.history.reduce((a,b)=>b.profit>a.profit?b:a):null;
   return `<section class="card verdict"><header><h2>${title}</h2></header>
-    <p><b>O quiosque é seu.</b> De um carrinho emprestado ao quiosque próprio em <b>${d} dias</b>, com <b>${G.totalSold}</b> saquinhos vendidos${best?` e um melhor dia de ${signed(best.profit)}`:''}. A Dona Neusa mandou avisar que agora quem dá conselho é você.</p>
-    <p>Dá para seguir vendendo à vontade ou recomeçar na <b>semana difícil</b>: meta de ${money(Sim.HARD_GOAL)}, Juvenal na rua desde o primeiro dia e previsão do tempo que erra mais.</p>
+    <p><b>O quiosque é seu.</b> De um carrinho emprestado ao quiosque próprio em <b>${d} dias</b>, com <b>${G.totalSold}</b> saquinhos vendidos. A Dona Neusa mandou avisar que agora quem dá conselho é você.</p>
+    <p><b>Mas magnata que é magnata não para num quiosque.</b> A partir de agora dá para abrir filiais pela cidade: elas vendem sozinhas e mandam o resultado todo fim de dia. No fim do caminho, o dono do Cine Lagoa quer vender o cinema inteiro. A ficha <b>Império da pipoca</b> fica abaixo do jornal.</p></section>`;
+}
+function cineCard(){
+  const d=G.cineDay,rank=d<=28?'relâmpago':d<=36?'de mão cheia':d<=48?'sem pressa nenhuma':'devagar e sempre';
+  return `<section class="card verdict"><header><h2>Magnata das Pipocas</h2></header>
+    <p><b>O Cine Lagoa agora é o Cine Pipoca.</b> De um carrinho emprestado a um império em <b>${d} dias</b>: ${G.totalSold} saquinhos vendidos por você, cinco filiais${G.juvenal?', o Juvenal de uniforme':''} e um cinema com o seu nome no letreiro. Categoria: magnata <b>${rank}</b>.</p>
+    <p>A rede já rendeu ${money(G.netEarned||0)} sem você estourar um milho. A Dona Neusa pediu ingresso de graça para sempre. É justo.</p>
+    <p>O jogo continua: dá para transformar toda filial em loja, completar o álbum de troféus ou recomeçar na <b>semana difícil</b> (os troféus ficam).</p>
     <div class="speed"><button class="btn primary" data-act="hard" data-k="hard">${hardArmed?'Clique de novo: apaga este jogo':'Encarar a semana difícil'}</button></div></section>`;
 }
 function prepPanel(){
@@ -1031,24 +1342,39 @@ function prepPanel(){
     return `<button class="loc" data-act="loc:${id}" data-k="loc${id}" aria-pressed="${G.loc===id}" ${open?'':'disabled'}>
       <b>${l.name}</b>
       ${em?'<span class="tag">Evento hoje</span>':''}${Sim.rivalAt(G,id)?'<span class="tag rv">Juvenal hoje</span>':''}
-      <span class="num">${l.rent?money(l.rent)+' por dia':'Ponto grátis'}</span>
+      <span class="num">${id==='cinema'&&G.cine?'O cinema é seu':l.rent?money(l.rent)+' por dia':'Ponto grátis'}</span>
       <span class="dots" aria-label="Movimento previsto ${dots} de 5">${'●'.repeat(dots)}${'○'.repeat(5-dots)}</span>
       ${G.fans[id]?`<span class="num">♥ ${G.fans[id]} ${G.fans[id]>1?'fregueses fiéis':'freguês fiel'}</span>`:''}
       <span class="hint">${open?l.crowd:'O gerente só libera com fama de 2,5 estrelas.'}</span></button>`}).join('');
   const lim=['milho','sacos'].sort((a,b)=>Sim.covers(G,a)-Sim.covers(G,b))[0];
-  const shop=Object.entries(Sim.ITEMS).filter(([id])=>id!=='acucar'||G.upgrades.tacho).map(([id,it])=>{
+  const shop=Object.entries(Sim.ITEMS).filter(([id])=>(id!=='acucar'||G.upgrades.tacho)&&(id!=='latas'||G.upgrades.isopor)).map(([id,it])=>{
     const c=Sim.covers(G,id),packs=Sim.PACKS.filter(p=>p.item===id);
     return `<div class="row"><div class="t"><b>${it.name}</b>
-      <span class="hint num">Tem ${qty(id,G.stock[id])} · ${c===Infinity?'não entra na receita':`dá para <span class="${id===lim?'limit':''}">${c}</span> saquinhos${id==='acucar'?' doces':''}`}</span>
+      <span class="hint num">Tem ${qty(id,G.stock[id])} · ${id==='latas'?`vendido a ${money(Sim.DRINK)} · hoje uns ${Math.round(Sim.DRINK_P[G.forecast[G.day]]*100)}% dos fregueses pedem`:c===Infinity?'não entra na receita':`dá para <span class="${id===lim?'limit':''}">${c}</span> saquinhos${id==='acucar'?' doces':''}`}</span>
       ${packs.some(p=>G.bought[p.id])?`<div>${packs.filter(p=>G.bought[p.id]).map(p=>`<button class="btn link" data-act="unbuy:${p.id}" data-k="un${p.id}" aria-label="Devolver ${p.label} de ${it.name}">devolver ${p.label} (${G.bought[p.id]})</button>`).join(' ')}</div>`:''}</div>
-      <div class="a">${packs.map(p=>`<button class="btn num" data-act="buy:${p.id}" data-k="buy${p.id}" ${G.cash<p.price?'disabled':''} aria-label="Comprar ${p.label} de ${it.name} por ${money(p.price)}">+ ${p.label} · ${money(p.price)}</button>`).join('')}</div></div>`}).join('');
+      <div class="a">${packs.map(p=>`<button class="btn num" data-act="buy:${p.id}" data-k="buy${p.id}" ${G.cash<Sim.packPrice(G,p)?'disabled':''} aria-label="Comprar ${p.label} de ${it.name} por ${money(Sim.packPrice(G,p))}">+ ${p.label} · ${money(Sim.packPrice(G,p))}</button>`).join('')}</div></div>`}).join('');
   const seg=(key,val,label)=>`<div class="seg" role="group" aria-label="${label}">${[0,1,2,3,4].map(i=>
     `<button class="btn ${val===i?'on':''}" data-act="${key}:${i}" data-k="${key}${i}" aria-pressed="${val===i}">${i}</button>`).join('')}</div>`;
-  const have=Sim.UPG.filter(u=>G.upgrades[u.id]).map(u=>u.name);
-  const ups=Sim.UPG.filter(u=>!G.upgrades[u.id]).map(u=>`<div class="row"><div class="t"><b>${u.name}</b><span class="hint">${u.desc}</span></div>
+  const allUp=Sim.UPG.concat(Sim.UPG2),have=allUp.filter(u=>G.upgrades[u.id]).map(u=>u.name);
+  const ups=allUp.filter(u=>!G.upgrades[u.id]&&Sim.upgVisible(G,u)).map(u=>`<div class="row"><div class="t"><b>${u.name}</b><span class="hint">${u.desc}</span></div>
     <div class="a"><button class="btn num" data-act="upg:${u.id}" data-k="upg${u.id}" ${G.cash<u.price?'disabled':''}>${money(u.price)}</button></div></div>`).join('');
-  const won=G.kioskDay===G.day?endingCard():'';
-  return `${won}${co?co.html:''}
+  let menu='';
+  if(Sim.menuOn(G)){
+    const own=Sim.SPECIALS.filter(x=>Sim.specialOwned(G,x.id)),sp=Sim.specialToday(G),f=G.forecast[G.day];
+    const m=sp?Sim.specialMult(sp.id,G.loc,f):1,pct=Math.round(Math.abs(m-1)*100),who=sp&&sp.id==='chocolate'?'quem pede a doce':'quem pede a salgada';
+    const today=!sp?'Sem especial, a pipoca sai como sempre.':
+      sp.id==='chocolate'&&!(G.mix>0)?'<span class="warn">Sem parte doce nas fornadas, a cobertura de chocolate fica na prateleira.</span>':
+      (m>=1?`Hoje, neste ponto e com este clima, ${who} aceita pagar uns <b>${pct}% a mais</b>.`:`<span class="warn">Com a previsão de hoje, ${who} aceita pagar uns ${pct}% a menos.</span>`)+` Custa ${money(sp.cost)} por saquinho vendido.`;
+    const buyRows=Sim.SPECIALS.filter(x=>!(G.menu&&G.menu[x.id])&&(!x.need||G.upgrades[x.need])).map(x=>`<div class="row"><div class="t"><b>${x.name}</b><span class="hint">${x.desc}</span></div>
+      <div class="a"><button class="btn num" data-act="buysp:${x.id}" data-k="bsp${x.id}" ${G.cash<x.price?'disabled':''}>${money(x.price)}</button></div></div>`).join('');
+    menu=`<section class="card"><header><h2>Cardápio</h2><span class="hint">Um sabor especial por dia</span></header>
+      ${own.length?`<div class="ctl stack"><div><b>Especial de hoje</b><div class="hint">${today}</div></div>
+        <div class="seg wide" role="group" aria-label="Especial de hoje">${[{id:'',short:'Nenhum'}].concat(own).map(x=>`<button class="btn ${(sp?sp.id:'')===x.id?'on':''}" data-act="special:${x.id}" data-k="sp_${x.id}" aria-pressed="${(sp?sp.id:'')===x.id}">${x.short}</button>`).join('')}</div></div>`:
+        '<p class="hint">Compre uma receita para servir um sabor especial. Cada uma combina com um ponto ou com um clima.</p>'}
+      ${buyRows?`<div class="rows">${buyRows}</div>`:''}</section>`;
+  }
+  const won=G.cineDay===G.day?cineCard():G.kioskDay===G.day?endingCard():'';
+  return `${won}${co?co.html:''}${orderCard()}
   <section class="card"><header><h2>Ponto de venda</h2><span class="hint">Bolinhas: movimento previsto para hoje</span></header><div class="locs">${locs}</div>
     ${G.upgrades.turbo?`<div class="ctl helper"><div><b>Ajudante para hoje</b><div class="hint">Seu sobrinho Dudu atende a fila quase duas vezes mais rápido. Vale em dia de muito movimento.</div></div>
       <button class="btn num ${G.helper?'on':''}" data-act="helper" data-k="helper" aria-pressed="${!!G.helper}">${G.helper?'Contratado':'Contratar'} · ${money(Sim.WAGE)}</button></div>`:''}</section>
@@ -1062,10 +1388,11 @@ function prepPanel(){
     ${G.upgrades.tacho?`<div class="ctl"><div><b>Parte doce das fornadas</b><div class="hint">A doce leva açúcar no lugar de manteiga e sal. Criança puxa para a doce.</div></div>${mixSeg()}</div>`:''}
     <div class="ctl"><div><b>Preço do saquinho</b><div class="hint">Dá para mudar com o carrinho aberto.</div></div>
       <div class="step big"><button class="btn" data-act="price:-" data-k="p-" aria-label="Baixar preço">−</button><output class="num">${money(G.price)}</output><button class="btn" data-act="price:+" data-k="p+" aria-label="Subir preço">+</button></div></div>
-    <div class="costline num"><span>Custo por saquinho: <b>${money(cost)}</b></span><span>Lucro por saquinho: <b class="${G.price>cost?'goodtxt':'badtxt'}">${money(G.price-cost)}</b></span>${G.upgrades.tacho&&G.mix>0?`<span>Custo da doce: <b>${money(Sim.unitCostSweet(G))}</b></span>`:''}</div>
+    <div class="costline num"><span>Custo por saquinho: <b>${money(cost)}</b></span><span>Lucro por saquinho: <b class="${G.price>cost?'goodtxt':'badtxt'}">${money(G.price-cost)}</b></span>${G.upgrades.tacho&&G.mix>0?`<span>Custo da doce: <b>${money(Sim.unitCostSweet(G))}</b></span>`:''}${Sim.specialToday(G)?`<span>Especial: <b>+ ${money(Sim.specialToday(G).cost)}</b></span>`:''}</div>
   </section>
+  ${menu}
   ${co?'':`<section class="card"><header><h2>Melhorias do carrinho</h2></header>${ups?`<div class="rows">${ups}</div>`:''}
-    ${have.length?`<p class="hint"><b class="goodtxt">${ups?'Já instaladas':'Tudo instalado'}:</b> ${have.join(', ')}.</p>`:''}</section>`}`;
+    ${have.length?`<p class="hint"><b class="goodtxt">${ups?'Já instaladas':'Tudo instalado'}:</b> ${ups||have.length<6?have.join(', '):have.length+' melhorias, da pipoqueira ao letreiro'}.</p>`:''}</section>`}`;
 }
 function tallyHtml(t,max){
   const rows=Object.entries(t).sort((a,b)=>b[1]-a[1]);
@@ -1086,7 +1413,7 @@ function recipeInner(){
     <div class="ctl"><div><b>Manteiga</b></div>${seg('butter',r.butter,'Colheres de manteiga')}</div>
     <div class="ctl"><div><b>Sal</b></div>${seg('salt',r.salt,'Pitadas de sal')}</div>
     ${G.upgrades.tacho?`<div class="ctl"><div><b>Parte doce</b></div>${mixSeg()}</div>`:''}
-    <p class="hint">A receita nova vale a partir da próxima fornada.</p>`;
+    <p class="hint">A receita nova vale a partir da próxima fornada.${D&&D.sp?' Especial de hoje: '+Sim.SPECIALS.find(x=>x.id===D.sp).name.toLowerCase()+'.':''}</p>`;
 }
 function dayPanel(){
   return `
@@ -1096,7 +1423,7 @@ function dayPanel(){
       <div class="hint">Chama mais gente por meia hora. Só três por dia.</div></div>
     <div><button class="btn act" data-act="extra" data-k="extra" id="b-extra"><span id="extra-lbl">Adiantar uma fornada</span></button>
       <div class="hint">Estufa cheia atende mais rápido. O que sobrar no fim do dia vai para o lixo.</div></div>
-    <button class="btn link" data-act="close" data-k="close" style="align-self:flex-start">Fechar o carrinho mais cedo</button>
+    <button class="btn link" data-act="close" data-k="close" id="b-close" style="align-self:flex-start">Fechar o carrinho mais cedo</button>
   </section>
   <section class="card" id="day-recipe">${recipeInner()}</section>
   <section class="card"><header><h2>O que a rua está dizendo</h2></header><div class="tally" id="l-tally"></div></section>`;
@@ -1116,7 +1443,7 @@ function reportPanel(){
           <span class="hint"><b>Você leva tudo junto:</b> caixa, estoque, melhorias, fama e fregueses. O jogo segue no dia 8, sem prazo. Cumpra metas e junte ${money(Sim.kioskPrice(G))} para comprar o quiosque.</span></div>
         <div>${G.hard?`<button class="btn" data-act="hard" data-k="hard">${hardArmed?'Clique de novo para apagar tudo':'Recomeçar a semana difícil do zero'}</button>`
           :`<button class="btn" data-act="reset" data-k="reset2">${resetArmed?'Clique de novo para apagar tudo':'Recomeçar a semana do zero'}</button>`}
-          <span class="hint"><b>Apaga tudo.</b> Você volta ao dia 1 só com ${money(Sim.newGame(G.hard).cash)}, sem melhorias nem fama, para tentar uma semana melhor.</span></div>
+          <span class="hint"><b>Apaga tudo, menos o álbum de troféus.</b> Você volta ao dia 1 só com ${money(Sim.newGame(G.hard).cash)}, sem melhorias nem fama, para tentar uma semana melhor.</span></div>
       </div></section>`;
   }
   const losses=[];
@@ -1129,18 +1456,25 @@ function reportPanel(){
     <p><b>Leitura do dia.</b> ${Sim.insight(R)}</p>
     <table class="ledger"><tbody>
       <tr><td>Vendas (${R.sold} saquinhos${R.sweet?', '+R.sweet+' doces':''})</td><td>${signed(R.revenue)}</td></tr>
+      ${R.drinks?`<tr><td>Refrigerantes (${R.drinks} lata${R.drinks>1?'s':''})</td><td>${signed(R.drinkRev)}</td></tr>`:''}
+      ${R.spN?`<tr><td>Ingredientes do especial (${R.spN} saquinho${R.spN>1?'s':''})</td><td>${signed(-R.spCost)}</td></tr>`:''}
+      ${R.order?`<tr><td>Encomenda entregue (${R.order.n} saquinhos)</td><td>${signed(R.order.pay)}</td></tr>`:''}
       <tr><td>Compras de ingredientes</td><td>${signed(-R.buys)}</td></tr>
       <tr><td>Aluguel do ponto</td><td>${signed(-R.rent)}</td></tr>
       ${R.wage?`<tr><td>Diária do ajudante</td><td>${signed(-R.wage)}</td></tr>`:''}
       ${R.ups?`<tr><td>Melhorias</td><td>${signed(-R.ups)}</td></tr>`:''}
+      ${R.net&&R.net.length?`<tr><td>Filiais (${R.net.length})</td><td>${signed(R.netTotal)}</td></tr>`:''}
       ${R.kiosk?`<tr><td>Compra do quiosque</td><td>${signed(-R.kiosk)}</td></tr>`:''}
+      ${R.invest?`<tr><td>Investimento no império</td><td>${signed(-R.invest)}</td></tr>`:''}
       ${R.prize?`<tr><td>Prêmio de metas</td><td>${signed(R.prize)}</td></tr>`:''}
       <tr class="tot"><td>Caixa: de ${money(R.cashStart)} para</td><td>${money(R.cashEnd)}</td></tr>
     </tbody></table>
     <p class="num">Fama: ${(R.repStart*5).toFixed(1).replace('.',',')} → <b>${(R.repEnd*5).toFixed(1).replace('.',',')}</b> estrelas ${starsHtml(R.repEnd)}</p>
     ${R.fans||R.fanDown?`<p class="num">Fregueses fiéis neste ponto: <b>♥ ${R.fans}</b>${R.fanUp?` (${R.fanUp} novo${R.fanUp>1?'s':''} hoje)`:''}${R.fanDown?`<span class="warn"> · ${R.fanDown} ${R.fanDown>1?'desistiram':'desistiu'} de você</span>`:''}</p>`:''}
     ${R.won&&R.won.length?`<p class="goodtxt">Meta${R.won.length>1?'s cumpridas':' cumprida'}: ${R.won.join(', ')}.</p>`:''}
+    ${(R.trophies||[]).map(id=>{const x=Sim.TROPHIES.find(y=>y.id===id);return x?`<p class="goodtxt">★ Troféu novo: <b>${x.name}</b>. ${x.desc}</p>`:''}).join('')}
     ${losses.length?`<p class="warn">Perdas: ${losses.join('; ')}.</p>`:''}
+    ${R.net&&R.net.length?`<div><b>Como foi a rede</b><ul class="log num">${R.net.map(r=>`<li>${r.name}: <b class="${r.v<0?'badtxt':''}">${signed(r.v)}</b>${r.why?' · '+r.why:''}</li>`).join('')}</ul></div>`:''}
     ${R.log&&R.log.length?`<div><b>Imprevistos do dia</b><ul class="log">${R.log.map(l=>`<li>${l}</li>`).join('')}</ul></div>`:''}
   </section>
   <section class="card"><header><h2>Quem passou pelo carrinho</h2></header>
@@ -1151,7 +1485,7 @@ function reportPanel(){
 function render(){
   const k=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.k:null;
   document.body.dataset.phase=G.phase;$('strip').hidden=$('speed-row').hidden=G.phase!=='day';$('speed-row').innerHTML=G.phase==='day'?speedHtml():'';
-  renderHUD();renderChip();renderCta();renderNews();renderGoals();fit();
+  renderHUD();renderChip();renderCta();renderNews();renderEmpire();renderGoals();renderAlbum();fit();
   $('panel').innerHTML=G.phase==='prep'?prepPanel():G.phase==='day'?dayPanel():reportPanel();
   $('reset-slot').innerHTML=`<button class="btn link" data-act="reset" data-k="reset">${resetArmed?'Clique de novo para apagar o progresso':'Recomeçar do zero'}</button>`;
   if(k){const el=document.querySelector(`[data-k="${k}"]`);if(el&&!el.disabled)el.focus({preventScroll:true})}
@@ -1159,17 +1493,18 @@ function render(){
 function tickLive(){
   if(!D)return;
   const inPop=D.pop.on?D.pop.n:0,full=D.bin+inPop>=D.cap,on=D.t<D.shoutUntil,sb=$('b-shout'),eb=$('b-extra');
-  $('clock').textContent=Sim.clock(D.t);
+  $('clock').textContent=D.closing?'Fechando':Sim.clock(D.t);
+  if(D.closing){$('wxl').textContent=D.queue.length?'atendendo a fila':'a rua vai para casa';$('b-close').textContent='Encerrar o dia agora'}
   $('s-sold').textContent=D.stats.sold;$('s-rev').textContent=money(D.stats.revenue);$('s-q').textContent=D.queue.length;
   $('s-bin').textContent=D.bin+'/'+D.cap;
   $('s-left').textContent=Math.max(0,Math.min(Math.floor(G.stock.milho/G.recipe.g)+D.bin+inPop,G.stock.sacos));
   $('l-tally').innerHTML=tallyHtml(D.stats.tally);
-  sb.disabled=on||D.shouts<1||D.soldOut;
-  $('shout-lbl').textContent=on?'Pregão no ar…':D.shouts?'Soltar o pregão':'Sem fôlego por hoje';
+  sb.disabled=on||D.shouts<1||D.soldOut||!!D.closing;
+  $('shout-lbl').textContent=D.closing?'Carrinho fechado':on?'Pregão no ar…':D.shouts?'Soltar o pregão':'Sem fôlego por hoje';
   $('shout-pips').textContent='●'.repeat(D.shouts)+'○'.repeat(3-D.shouts);
   sb.setAttribute('aria-label',$('shout-lbl').textContent+', restam '+D.shouts+' de 3');
-  eb.disabled=!!D.force||full||Sim.possible(G,D)<1;
-  $('extra-lbl').textContent=D.force?'Fornada na fila…':full?'Estufa cheia':'Adiantar uma fornada';
+  eb.disabled=!!D.closing||!!D.force||full||Sim.possible(G,D)<1;
+  $('extra-lbl').textContent=D.closing?'Só o que a fila pedir':D.force?'Fornada na fila…':full?'Estufa cheia':'Adiantar uma fornada';
   const cd=$('coach-day'),tut=G.day===1&&!G.free&&G.tut!==false;cd.hidden=!tut;
   if(tut){const b=D.events.find(e=>e.type==='bus'),t=D.stats.tally,ask=['mantMenos','mantMais','salMenos','salMais'].some(k=>(t[k]||0)>=4);
     cd.textContent=b&&b.warned&&!b.done?'Dona Neusa: o ônibus chega já. Adiante uma fornada para ter pipoca pronta.':
@@ -1190,11 +1525,11 @@ function toast(text){
 function act(a){
   const [cmd,arg]=a.split(':');
   if(cmd==='sound'){Snd.toggle();renderHUD();focusK('sound');Snd.play('tick');return}
-  if(!['open','shout','upg','close','extra','kiosk'].includes(cmd))Snd.play('tick');
+  if(!['open','shout','upg','close','extra','kiosk','branch','juvenal','cine','buysp'].includes(cmd))Snd.play('tick');
   if(cmd!=='reset')resetArmed=false;
   if(cmd==='hard'){
     if(!hardArmed){hardArmed=true;render();return}
-    hardArmed=false;const old=G;G=Sim.newGame(true);G.seenRival=true;for(const k of ['seenGoals','seenHelper','seenFan'])if(old[k])G[k]=true;D=null;amb=[];floats=[];parts=[];persist();render();window.scrollTo({top:0});return;
+    hardArmed=false;const old=G;G=Sim.newGame(true);G.seenRival=true;for(const k of ['seenGoals','seenHelper','seenFan','seenTheme','seenOrder','seenNet','seenMenu','trophies'])if(old[k])G[k]=old[k];D=null;amb=[];floats=[];parts=[];persist();render();window.scrollTo({top:0});return;
   }
   hardArmed=false;
   if(G.phase==='prep'){
@@ -1206,20 +1541,26 @@ function act(a){
     else if(cmd==='salt')G.recipe.salt=+arg;
     else if(cmd==='mix')G.mix=+arg;
     else if(cmd==='helper')G.helper=!G.helper;
-    else if(cmd==='kiosk'){if(Sim.buyKiosk(G))Snd.play('good')}
+    else if(cmd==='special')Sim.setSpecial(G,arg||null);
+    else if(cmd==='buysp'){if(Sim.buySpecial(G,arg))Snd.play('good')}
+    else if(cmd==='order'){if(arg==='yes')Sim.orderAccept(G);else if(arg==='no')Sim.orderDecline(G);else Sim.orderToggle(G)}
+    else if(cmd==='kiosk'){if(Sim.buyKiosk(G)){Snd.play('good');party(40)}}
+    else if(cmd==='branch'){if(Sim.buyBranch(G,arg))Snd.play('good')}
+    else if(cmd==='juvenal'){if(Sim.hireJuvenal(G)){Snd.play('good');amb=[]}}
+    else if(cmd==='cine'){if(Sim.buyCine(G)){Snd.play('good');party(110);persist();render();window.scrollTo({top:0});return}}
     else if(cmd==='upg'){if(Sim.buyUpgrade(G,arg))Snd.play('good')}
     else if(cmd==='tut')G.tut=false;
-    else if(cmd==='open'&&!Sim.canOpen(G)){if(G.rival[G.day])G.seenRival=true;if(G.free)G.seenGoals=true;if(G.upgrades.turbo)G.seenHelper=true;persist();floats=[];parts=[];amb=[];D=Sim.startDay(G);paused=false;Snd.play('open');render();tickLive();drainFx();return}
+    else if(cmd==='open'&&!Sim.canOpen(G)){if(G.rival[G.day])G.seenRival=true;if(G.free)G.seenGoals=true;if(G.upgrades.turbo)G.seenHelper=true;if(Sim.themeFor(G,G.day))G.seenTheme=true;if(G.order)G.seenOrder=true;if(G.kiosk&&G.kioskDay!==G.day)G.seenNet=true;if(Sim.menuOn(G))G.seenMenu=true;persist();floats=[];parts=[];amb=[];D=Sim.startDay(G);paused=false;Snd.play('open');render();tickLive();drainFx();return}
   }
   if(cmd==='price'){G.price=Sim.clamp(G.price+(arg==='+'?.5:-.5),1,20);if(G.phase==='day'){$('l-price').textContent=money(G.price);return}}
   if(cmd==='reset'){
     if(!resetArmed){resetArmed=true;if(G.phase==='day'){$('reset-slot').firstChild.textContent='Clique de novo para apagar o progresso';return}render();return}
-    resetArmed=false;G=Sim.newGame();D=null;amb=[];floats=[];parts=[];persist();render();return;
+    resetArmed=false;const tro=G.trophies;G=Sim.newGame();if(tro)G.trophies=tro;D=null;amb=[];floats=[];parts=[];persist();render();return;
   }
   if(G.phase==='day'){
     if(cmd==='speed'){speed=+arg;paused=false;$('speed-row').innerHTML=speedHtml();focusK('sp'+arg);return}
     if(cmd==='pause'){paused=!paused;$('speed-row').innerHTML=speedHtml();focusK('pause');return}
-    if(cmd==='close'){finishDay();return}
+    if(cmd==='close'){if(D.closing||!Sim.closeUp(G,D))finishDay();else tickLive();return}
     if(cmd==='shout'){if(Sim.shout(G,D))Snd.play('shout');tickLive();return}
     if(cmd==='extra'){if(Sim.extraBatch(G,D))Snd.play('tick');tickLive();return}
     if(cmd==='butter'||cmd==='salt'){G.recipe[cmd]=+arg;$('day-recipe').innerHTML=recipeInner();focusK(cmd+arg);return}
@@ -1231,7 +1572,7 @@ function act(a){
   render();
 }
 function focusK(k){const el=document.querySelector(`[data-k="${k}"]`);if(el)el.focus({preventScroll:true})}
-function finishDay(){if(!D)return;Snd.play('close');Sim.endDay(G,D);D=null;parts=[];floats=[];$('toasts').innerHTML='';persist();render()}
+function finishDay(){if(!D)return;if(!D.closing)Snd.play('close');const R=Sim.endDay(G,D);if(R.trophies.length)Snd.play('good');D=null;parts=[];floats=[];$('toasts').innerHTML='';persist();render()}
 /* O navegador só libera som depois de um gesto: qualquer toque, clique ou tecla já acorda o áudio e a música. */
 for(const ev of ['pointerdown','pointerup','touchend'])document.addEventListener(ev,()=>Snd.wake(),{passive:true});
 if(!navigator.maxTouchPoints)Snd.wake(); /* no computador, onde o navegador deixa, a música já começa ao carregar; em tela de toque o áudio só é criado no primeiro toque */
@@ -1298,7 +1639,7 @@ function backdrop(loc,ev,now){
     c.fillStyle='rgba(0,0,0,.14)';for(let x=40;x<960;x+=176)c.fillRect(x,62,22,270);
     for(const [x,a,b] of [[62,'#E5A91B',TEAL],[792,'#3F5BA9',TOMATO]]){box(x,160,112,150,KERNEL);box(x+8,168,96,134,a,2);c.fillStyle=b;c.beginPath();c.arc(x+56,222,28,0,7);c.fill();c.fillRect(x+8,262,96,18);glows.push({rect:[x+8,168,96,134],a:.18})}
     for(const x of [262,412,562]){box(x,208,112,124,TEAL);box(x+10,218,40,84,'#9FD3D0',2);box(x+62,218,40,84,'#9FD3D0',2);glows.push({rect:[x+10,218,40,84]});glows.push({rect:[x+62,218,40,84]})}
-    box(214,112,508,78,KERNEL,3);c.fillStyle=TOMATO;c.font='46px "Bagel Fat One",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('CINE LAGOA',468,153);
+    box(214,112,508,78,KERNEL,3);c.fillStyle=TOMATO;c.font='46px "Bagel Fat One",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(G.cine?'CINE PIPOCA':'CINE LAGOA',468,153);
     const k=RM?0:Math.floor(now/160);for(let i=0;i<24;i++){const x=226+i*21.1;for(const y of [120,182]){c.beginPath();c.arc(x,y,4,0,7);c.fillStyle=(i+k)%3===0?'#FFFFFF':BUTTER;c.fill();c.lineWidth=1.2;c.strokeStyle=INK;c.stroke()}}
     glows.push({x:468,y:160,r:260,a:.5});
     if(ev){box(300,70,336,34,TOMATO);c.fillStyle=KERNEL;c.font='22px "Bagel Fat One",sans-serif';c.fillText('ESTREIA HOJE',468,88)}
@@ -1470,6 +1811,7 @@ function cart(now,dusk){
   for(const q of parts){c.beginPath();c.arc(Sim.clamp(q.x,bx+6,bx+bw-6),Math.min(by+bh-6,q.y),4.2,0,7);c.fillStyle=KERNEL;c.fill();c.lineWidth=1.2;c.stroke()}
   c.lineWidth=3;c.strokeStyle=INK;c.strokeRect(bx,by,bw,bh);
   c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=3;c.beginPath();c.moveTo(bx+10,by+16);c.lineTo(bx+22,by+8);c.stroke();
+  if(live&&D.closing&&!D.soldOut){c.save();c.translate(bx+bw/2,by+bh/2);c.rotate(-.12);box(-48,-14,96,28,INK,0);c.fillStyle=KERNEL;c.font='17px "Bagel Fat One",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('FECHADO',0,1);c.restore()}
   if(live&&D.soldOut){c.save();c.translate(bx+bw/2,by+bh/2);c.rotate(-.12);box(-52,-14,104,28,INK,0);c.fillStyle=BUTTER;c.font='17px "Bagel Fat One",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('ESGOTADO',0,1);c.restore()}
   // corpo
   rr(x-74,gy-78,158,58,8);c.fillStyle=TOMATO;c.fill();c.lineWidth=3;c.strokeStyle=INK;c.stroke();
@@ -1495,7 +1837,7 @@ function bubble(p){
   c.fillStyle=b.tone==='good'?'#23734A':b.tone==='idle'?'#6A5560':'#B3261E';c.fillText(b.text,x,y+1);c.globalAlpha=1;
 }
 function draw(now){
-  const live=G.phase==='day'&&D,f=live?D.t/Sim.DAY_MIN:G.phase==='report'?1:.03;
+  const live=G.phase==='day'&&D,f=live?Math.min(1,D.t/Sim.DAY_MIN):G.phase==='report'?1:.03;
   const wx=live&&D.t<D.showerUntil?'chuva':live?D.wx:G.phase==='report'?G.report.wx:G.forecast[G.day],loc=sceneLoc(),sk=VY*.8,dusk=Sim.clamp((f-.66)/.34,0,1);
   glows=[];
   c.setTransform(SC,0,0,SC,-VX*SC,-VY*SC);
@@ -1527,6 +1869,7 @@ function draw(now){
   if(live&&rvHere&&!RM&&Math.floor(now/11000)%3===0&&now%11000<3200)bubble({x:Sim.RX+36,y:Sim.RY-14,kid:false,bub:{text:TAUNT[Math.floor(now/33000)%TAUNT.length],tone:'idle',life:1}});
   if(live)overlays(now);
   c.font='22px "Bagel Fat One",sans-serif';c.textAlign='center';c.textBaseline='middle';
+  for(const q of fest){c.globalAlpha=Math.min(1,q.l);c.beginPath();c.arc(q.x,q.y,q.r,0,7);c.arc(q.x+q.r*.8,q.y-q.r*.5,q.r*.75,0,7);c.fillStyle=KERNEL;c.fill();c.lineWidth=1.4;c.strokeStyle=INK;c.stroke()}
   for(const fl of floats){c.globalAlpha=Math.min(1,fl.l*1.6);c.lineWidth=5;c.strokeStyle=KERNEL;c.strokeText(fl.t,fl.x,fl.y);c.fillStyle='#23734A';c.fillText(fl.t,fl.x,fl.y)}
   c.globalAlpha=1;
 }
@@ -1564,10 +1907,11 @@ function frame(ts){
     if(!paused&&D.pop.on){const u=D.pop.t/D.popTime;if(Math.random()<(1.5+12*u*u)*dt)Snd.play('pop')}
     const wet=D.wx==='chuva'||D.t<D.showerUntil;
     Snd.ambient(paused?0:.02+.03*Math.min(1,D.people.length/14),paused||!wet?0:.07);
-    Snd.music(!paused,speed===1?1:speed===2?1.07:1.14);
+    Snd.music(!paused&&!D.closing,speed===1?1:speed===2?1.07:1.14);
     liveT+=dt;if(liveT>.2){liveT=0;tickLive()}
     if(D.ended)finishDay();
   }else{Snd.ambient(0,0);Snd.music(false,1);if(!RM)ambient(dt)}
+  if(fest.length){for(const q of fest){q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt*.8}fest=fest.filter(q=>q.l>0&&q.y<620)}
   draw(ts);
   requestAnimationFrame(frame);
 }
