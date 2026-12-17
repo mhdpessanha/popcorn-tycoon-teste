@@ -401,6 +401,7 @@ const SAY={
   fan:['O de sempre!','De novo eu!','Já sou sócio daqui','Meu segundo lar'],
   fanCaro:['Até você, careiro?','Assim eu perco a fé'],
   fechou:['Já fechou? Poxa.','Amanhã eu volto!','Cheguei tarde pra pipoca','Fechou bem na minha fome','Vou jantar saudade'],
+  salsicha:['Pipoca é ótimo, mas e o purê?','Senti cheiro de salsicha ou foi saudade?','Batata palha devia ser moeda'],
   nada:['Um pombo me deve dinheiro','Hoje acordei vírgula','Sonhei que eu era um milho','Meu guarda-chuva pediu demissão','Onde estacionei o cavalo?','Tô atrasado pra nada','Vou contar isso pro meu gato','Segunda devia ser opcional','Alguém viu meu outro sapato?']
 };
 /* Modo livre: cada semana sorteia um tema que muda as regras. */
@@ -785,7 +786,10 @@ const STORY=[
     'Enquanto ela estiver ali, a rede inteira rende menos, e não há campanha que resolva. Vença um duelo na Porta do Cinema e a guerra acaba. Dá para tentar todo dia.']},
   {id:'fim',title:'A cidade é da pipoca de rua',when:()=>false,text:G=>[
     'A Mega Carreta deu ré devagar, apitando. Antes de subir na cabine, Regina Estouro comprou um saquinho seu, provou e disse “hm”. Vindo dela, é uma ovação de pé.',
-    'O Juvenal pediu aumento. A Dona Neusa pediu a receita, “só para conferir”. Os pombos, que ficaram neutros a guerra inteira, voltaram como se nada tivesse acontecido.']}
+    'O Juvenal pediu aumento. A Dona Neusa pediu a receita, “só para conferir”. Os pombos, que ficaram neutros a guerra inteira, voltaram como se nada tivesse acontecido.']},
+  {id:'salsicha',title:'Um cheiro diferente',when:G=>!!G.war&&G.war.state==='fim'&&G.day>G.war.won,text:()=>[
+    'O Juvenal não ganhou o aumento. Ganhou coisa melhor: uma ideia. Apareceu cedo com um plano de quarenta e uma páginas, uma a mais que o de costume, e um carrinho coberto por uma lona. “Pipoca é com você. Eu vou de salsicha.” Jura que continua seu gerente nas horas vagas, e que o plano tem um capítulo inteiro sobre como ter horas vagas.',
+    'A Dona Neusa disse que no tempo dela isso tinha nome, e o nome era traição. Depois pediu para guardarem um completo, “só para conferir”.']}
 ];
 function storyNext(G){
   const st=G.story=G.story||{seen:{},cur:null};
@@ -1130,7 +1134,7 @@ function decide(G,D,p){
   if(p.tour)pi*=1.5;
   if(G.kiosk)pi*=1.1;
   if(p.sweet)pi*=1.4;
-  if(!p.fan&&Math.random()>Math.min(.85,pi)){say(p,'nada','idle',.035);return}
+  if(!p.fan&&Math.random()>Math.min(.85,pi)){say(p,G.story&&G.story.seen.salsicha!=null&&Math.random()<.3?'salsicha':'nada','idle',.035);return}
   D.stats.interested++;
   if(D.soldOut){tally(D,'esgotado');say(p,'esgotado','bad',.7);G.rep=clamp(G.rep-.002,0,1);loseFan(G,D,p);if(rv){if(rv.mega)D.stats.megaOut=(D.stats.megaOut||0)+1;goRival(D,p)}return}
   const ask=askPrice(G,D,p.sweet),dk=p.sweet&&ask!==G.price?'caroDoce':'caro';
@@ -1395,6 +1399,8 @@ const CITY=[
   'Milho de pipoca pede para ser chamado de "pipoca em formação".',
   'Fila do cinema ganha vida própria e é vista no supermercado.'
 ];
+const CITY_DOG='Morador jura ter sentido cheiro de salsicha na Rodoviária. Prefeitura investiga o nariz dele.';
+const cityLine=()=>{const s=G.story&&G.story.seen.salsicha;return s!=null&&(G.day-s)%CITY.length===2?CITY_DOG:CITY[(G.day-1)%CITY.length]};
 const MTAUNT=['Leve 3, pague 4!','Sabor homologado pela matriz!','Pipoca com CNPJ!','Fidelize-se já!','Experiência premium de milho!'];
 const TAUNT=['Pipoca de verdade é aqui!','A minha estoura mais alto!','Promoção de hoje: nenhuma!','Meu milho tem diploma!','Freguês meu não enjoa!'];
 const TIPS=[
@@ -1679,7 +1685,7 @@ function renderNews(){
         rv?`<li class="ev"><b>Concorrência: Juvenal ${Sim.LOCS[rv.loc].at}</b>Ele vende a ${money(rv.price)}.${rv.mood==='down'?' Baixou o preço depois de perder freguesia para você.':rv.mood==='up'?' Subiu o preço, confiante depois de ontem.':''}${rv.why==='follow'?' Viu você vender ali ontem e veio atrás.':rv.why==='fled'?' Depois de ontem, preferiu montar longe de você.':''}${G.seenRival?'':' Quem monta no mesmo ponto divide a freguesia: preço menor que o dele e fama alta seguram o povo. Ou escolha outro ponto.'}</li>`:''}
         ${ev2?`<li><b>Amanhã: ${ev2.title}</b>${ev2.blurb}</li>`:''}
         <li><b>Dona Neusa, 30 anos de carrinho</b>${TIPS[(G.day-1)%TIPS.length]}</li>
-        <li class="silly">Enquanto isso, na cidade: ${CITY[(G.day-1)%CITY.length]}</li>
+        <li class="silly">Enquanto isso, na cidade: ${cityLine()}</li>
       </ul>`;
   }else if(G.phase==='report'&&G.history.length){
     el.hidden=false;el.innerHTML=`<header><h2>Caixa no fim de cada dia</h2><span class="hint">${G.free?'':'Linha tracejada: meta de '+money(Sim.goalOf(G))}</span></header>${chartSvg()}`;

@@ -1,6 +1,8 @@
 # Popcorn Tycoon · versão de teste
 
-Jogo de gerenciar um carrinho de pipoca, da semana de estreia ao império. Esta é a versão de teste **v3.0**.
+Jogo de gerenciar um carrinho de pipoca, da semana de estreia ao império. Esta é a versão de teste **v3.1**.
+
+Novidades da v3.1: um capítulo novo para quem vence o segundo ato.
 
 Novidades da v3.0: preço separado para a pipoca doce, imprevistos pelo caminho, código de salvamento para trocar de aparelho, história em capítulos com o Diário da pipoca e um segundo ato depois do cinema. Quem já jogou a versão anterior continua de onde parou.
 
