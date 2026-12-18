@@ -459,7 +459,8 @@ const TROPHIES=[
   {id:'trincheira',name:'Primeira trincheira',desc:'Retomar uma filial invadida pela MegaPloc.',war:true},
   {id:'cidade',name:'A cidade é da pipoca de rua',desc:'Expulsar a MegaPloc.',war:true},
   {id:'raca',name:'Na raça',desc:'Expulsar a MegaPloc sem pagar nenhuma campanha.',secret:true},
-  {id:'lavada',name:'Lavada',desc:'Vencer um duelo perdendo menos de 5% da freguesia para a carreta.',secret:true}
+  {id:'lavada',name:'Lavada',desc:'Vencer um duelo perdendo menos de 5% da freguesia para a carreta.',secret:true},
+  {id:'cheiro',name:'Que cheiro é esse?',desc:'Seguir o nariz até a barraquinha do Juvenal.',secret:true}
 ];
 const TALLY={
   feliz:['Adoraram a pipoca',1],doce:['Adoraram a doce',1],barato:['Acharam barato',1],
@@ -798,6 +799,22 @@ function storyNext(G){
   for(const c of STORY)if(st.seen[c.id]==null&&c.when(G)){st.cur=c.id;return}
 }
 function storyRead(G){const st=G.story;if(!st||!st.cur)return false;st.seen[st.cur]=G.day;st.cur=null;return true}
+/* A barraquinha do Juvenal é outro jogo (Sai um Completo!). Quem também joga lá recebe a parte do sócio, sem aviso.
+   tier: 1 já vendeu na barraquinha, 2 tirou o alvará, 3 deu a entrada do trailer. Só vale de manhã, do dia seguinte ao capítulo "Um cheiro diferente" em diante. */
+const DOG=[0,30,60,120];
+function neighbor(G,tier){
+  tier=Math.min(3,Math.floor(tier)||0);
+  const st=G.story,had=G.dog||0;
+  if(tier<1||tier<=had||G.phase!=='prep'||!st||st.cur||st.seen.salsicha==null||G.day<=st.seen.salsicha)return false;
+  const v=DOG[tier]-DOG[had];
+  const txt=!had?'O Juvenal tirou a lona da barraquinha, na Praça do Bairro, e passou cedo, cheirando a mostarda. Deixou R$ '+v+' e um completo embrulhado em papel de pão. “Não é presente. É a página doze: dividir o lucro antes que o sócio pergunte.”':
+    tier>=3?'O Juvenal chegou buzinando com a boca: a entrada do trailer está paga. Deixou R$ '+v+' e a chave reserva. “Página catorze. Não perde.”':
+    'O Juvenal passou balançando o alvará da barraquinha, já plastificado. Deixou R$ '+v+'. “Página treze: sócio que vê papel carimbado trabalha mais feliz.”';
+  G.dog=tier;G.cash+=v;G.note=(G.note?G.note+' ':'')+txt;
+  const t=G.trophies=G.trophies||{},trophy=t.cheiro==null;
+  if(trophy)t.cheiro=G.day;
+  return {v,first:!had,trophy};
+}
 
 /* Resultado de uma filial no dia: venda bruta conforme o movimento, menos o custo fixo de equipe e aluguel. */
 function branchMult(G,b,wxk,d){
@@ -1363,7 +1380,7 @@ return {W,CART_X,Q_Y,DAY_MIN,GOAL,DAYS,WX,LOCS,ITEMS,PACKS,UPG,TALLY,newGame,pre
   UPG2,SPECIALS,DRINK,DRINK_P,menuOn,upgVisible,specialMult,specialOwned,specialToday,buySpecial,setSpecial,
   BRANCHES,BLV,JUVENAL,CINE,branchLevel,branchCount,branchCost,branchVisible,branchBlock,buyBranch,juvenalBlock,hireJuvenal,cineBlock,buyCine,branchAvg,rentOf,
   THEMES,TROPHIES,themeFor,locMult,packPrice,orderInfo,orderAccept,orderDecline,orderToggle,sellable,priceOf,askPrice,answer,ODD,oddFire,
-  FRONTS,GIM,DUEL,DUEL_MIN,STORY,counterOk,warFront,warMult,warTick,campCost,campBlock,campaign,storyNext,storyRead,rivalPull,megaShare};
+  FRONTS,GIM,DUEL,DUEL_MIN,STORY,counterOk,warFront,warMult,warTick,campCost,campBlock,campaign,storyNext,storyRead,rivalPull,megaShare,neighbor};
 })();
 </script>
 
@@ -1621,6 +1638,10 @@ function xferAct(arg){
 function loadLocal(){try{const s=localStorage.getItem(KEY);if(!s)return null;const g=JSON.parse(s);return g&&g.v===1&&g.stock?g:null}catch(e){return null}}
 
 /* ---------- HUD e painéis ---------- */
+/* Quem também joga o Sai um Completo! neste aparelho é reconhecido, sem aviso. Só funciona quando os dois jogos moram no mesmo endereço. */
+function dogTier(){try{const s=localStorage.getItem('sai-um-completo-v1');if(!s)return 0;const g=JSON.parse(s);if(!g||typeof g!=='object'||typeof g.day!=='number')return 0;
+  return g.won2===true?3:g.won===true?2:(g.day>=2||g.totalOk>0)?1:0}catch(e){return 0}}
+function greetDog(){if(G.phase!=='prep')return;const r=Sim.neighbor(G,dogTier());if(r&&r.trophy){toast('★ Troféu novo: Que cheiro é esse?');Snd.play('good')}}
 function dayLabel(){return 'Dia '+G.day+(G.free?'':' de 7')+' · '+Sim.DAYS[(G.day-1)%7]+(G.hard?' · semana difícil':'')}
 function renderHUD(){
   const pct=Sim.clamp(G.cash/Sim.goalOf(G)*100,0,100);
@@ -2111,6 +2132,7 @@ function act(a){
     return;
   }
   if(G.phase==='report'&&cmd==='next'){Sim.nextDay(G);amb=[];floats=[];window.scrollTo({top:0,behavior:RM?'auto':'smooth'})}
+  if(cmd==='next'||cmd==='story')greetDog();
   if(G.phase!=='day')persist();
   render();
 }
@@ -2363,6 +2385,46 @@ function rivalCart(rv,now){
   for(const wx of [-36,44]){c.beginPath();c.arc(wx,-13,15,0,7);c.fillStyle='#3A3340';c.fill();c.lineWidth=3;c.stroke();c.beginPath();c.arc(wx,-13,5,0,7);c.fillStyle=KERNEL;c.fill()}
   c.restore();
 }
+/* A barraquinha do Juvenal na praça: debaixo da lona até o outro jogo começar; depois, de toldo de ketchup e mostarda. Ela só abre à noite. */
+const DOG_X=288; /* cabe entre a borda da tela do celular (x de uns 224) e o toldo grande do carrinho, que começa em 362 */
+function dogStall(now,dusk){
+  const t=RM?0:now/1000,night=dusk>.3;
+  c.save();c.translate(DOG_X,Sim.RY);c.scale(.72,.72);c.strokeStyle=INK;c.lineJoin='round';
+  c.fillStyle='rgba(42,20,32,.2)';c.beginPath();c.ellipse(4,2,94,7,0,0,7);c.fill();
+  for(const wx of [-40,48]){c.beginPath();c.arc(wx,-13,15,0,7);c.fillStyle='#3A3340';c.fill();c.lineWidth=3;c.stroke();c.beginPath();c.arc(wx,-13,5,0,7);c.fillStyle=KERNEL;c.fill()}
+  if(!G.dog){
+    c.beginPath();c.moveTo(-88,-22);c.lineTo(-77,-150);c.quadraticCurveTo(-74,-180,-58,-171);c.quadraticCurveTo(4,-152,66,-171);c.quadraticCurveTo(82,-180,85,-150);c.lineTo(96,-22);
+    c.quadraticCurveTo(72,-13,50,-22);c.quadraticCurveTo(26,-31,4,-22);c.quadraticCurveTo(-20,-13,-44,-22);c.quadraticCurveTo(-66,-31,-88,-22);c.closePath();
+    c.fillStyle='#8FA3A8';c.fill();c.lineWidth=3;c.stroke();
+    c.strokeStyle='rgba(42,20,32,.26)';c.lineWidth=2.5;c.beginPath();c.moveTo(-60,-164);c.quadraticCurveTo(-70,-100,-64,-40);c.moveTo(68,-164);c.quadraticCurveTo(78,-100,72,-40);c.moveTo(4,-150);c.quadraticCurveTo(-2,-110,4,-76);c.stroke();
+    c.strokeStyle='#B98A4A';c.lineWidth=3.2;c.beginPath();c.moveTo(-83,-68);c.quadraticCurveTo(4,-50,91,-68);c.stroke();
+    c.strokeStyle=INK;c.lineWidth=1.6;c.fillStyle='#B98A4A';c.beginPath();c.arc(4,-59,4.4,0,7);c.fill();c.stroke();
+    rr(24,-124,22,18,2);c.fillStyle='#C9B58A';c.fill();c.stroke();
+    if(!RM){c.strokeStyle='rgba(255,246,223,.75)';c.lineWidth=2.4;c.lineCap='round';
+      for(const [x,ph] of [[-22,0],[18,1.7]]){const a=.5+.5*Math.sin(t*.8+ph),y=-186-a*10;c.globalAlpha=.25+.5*(1-a);c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+7,y-8,x,y-16);c.quadraticCurveTo(x-7,y-24,x,y-32);c.stroke()}
+      c.globalAlpha=1;c.lineCap='butt'}
+  }else{
+    c.lineWidth=4;c.beginPath();c.moveTo(-72,-70);c.lineTo(-72,-162);c.moveTo(80,-70);c.lineTo(80,-162);c.stroke();
+    if(night){rr(30,-112,26,50,8);c.fillStyle='#E8843C';c.fill();c.lineWidth=2.2;c.stroke();
+      c.beginPath();c.arc(43,-123,11,0,7);c.fillStyle='#D9A06B';c.fill();c.stroke();
+      rr(31,-140,24,10,[5,5,2,2]);c.fillStyle=KERNEL;c.fill();c.stroke();c.fillStyle=TOMATO;c.fillRect(32,-133,22,3);
+      c.fillStyle=INK;c.beginPath();c.arc(47.5,-122,1.7,0,7);c.fill()}
+    rr(-58,-99,34,23,[3,3,8,8]);c.fillStyle='#9A96A0';c.fill();c.lineWidth=2.2;c.stroke();
+    c.lineWidth=3;c.beginPath();c.moveTo(-62,-94);c.lineTo(-20,-94);c.stroke();
+    for(const [x,col] of [[-10,TOMATO],[3,BUTTER]]){c.beginPath();c.moveTo(x+4,-103);c.lineTo(x+6.5,-97);c.lineTo(x+1.5,-97);c.closePath();c.fillStyle=KERNEL;c.fill();c.lineWidth=1.3;c.stroke();rr(x,-97,8,21,3);c.fillStyle=col;c.fill();c.lineWidth=1.8;c.stroke()}
+    if(night&&!RM){c.fillStyle='#fff';for(let i=0;i<3;i++){const p=(t*.45+i/3)%1;c.globalAlpha=(1-p)*.5;c.beginPath();c.arc(-41+Math.sin(t+i*2)*4,-104-p*34,4+p*5,0,7);c.fill()}c.globalAlpha=1}
+    rr(-80,-76,168,58,8);c.fillStyle=TEAL;c.fill();c.lineWidth=3;c.stroke();
+    rr(-70,-66,108,38,5);c.fillStyle=KERNEL;c.fill();c.lineWidth=2;c.stroke();
+    c.fillStyle=TOMATO;c.font='17px "Bagel Fat One",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('COMPLETO',-16,-46);
+    rr(44,-66,36,38,4);c.fillStyle='#2F3B36';c.fill();c.stroke();
+    c.fillStyle='#F4F1E6';c.font='600 10px "Instrument Sans",sans-serif';c.fillText(night?'saindo':'abre',62,-55);
+    c.font='15px "Bagel Fat One",sans-serif';c.fillText(night?'um!':'17h',62,-39);
+    const w=176/10;for(let i=0;i<10;i++){const x0=-84+i*w;c.beginPath();c.moveTo(x0,-180);c.lineTo(x0+w,-180);c.lineTo(x0+w,-164);c.arc(x0+w/2,-164,w/2,0,Math.PI);c.closePath();c.fillStyle=i%2?BUTTER:TOMATO;c.fill();c.lineWidth=2;c.strokeStyle=INK;c.stroke()}
+    if(night){for(let i=0;i<8;i++){c.beginPath();c.arc(-68+i*20.6,-150,3.4,0,7);c.fillStyle=i%2?'#fff':BUTTER;c.fill();c.lineWidth=1.2;c.stroke()}
+      glows.push({x:DOG_X+3,y:Sim.RY-84,r:115,a:.55})}
+  }
+  c.restore();
+}
 function cart(now,dusk){
   const x=Sim.CART_X,gy=Sim.Q_Y+2,up=G.upgrades,live=G.phase==='day'&&D;
   c.fillStyle='rgba(42,20,32,.2)';c.beginPath();c.ellipse(x+6,gy+2,96,8,0,0,7);c.fill();
@@ -2429,7 +2491,7 @@ function draw(now){
   for(let i=0;i<nc;i++){const cl=clouds[i],x=((cl.x+(RM?0:now/1000*cl.v))%1160)-100;const cy=cl.y+sk;rr(x,cy,cl.w,26,13);c.fill();rr(x+cl.w*.2,cy-14,cl.w*.5,30,15);c.fill()}
   const e=ev();
   backdrop(loc,e,now);ground(loc);lampPost(118);lampPost(884);
-  const rv=G.rival[sceneDay()],rvHere=rv&&rv.loc===loc&&!(rv.mega&&G.war&&G.war.state==='fim');if(rvHere)rivalCart(rv,now);
+  const rv=G.rival[sceneDay()],rvHere=rv&&rv.loc===loc&&!(rv.mega&&G.war&&G.war.state==='fim');if(rvHere)rivalCart(rv,now);else if(loc==='praca'&&G.story&&G.story.seen.salsicha!=null)dogStall(now,dusk);
   if(G.phase!=='report'&&wx!=='chuva')pigeons(now);
   const ppl=live?D.people:amb,list=ppl.slice().sort((a,b)=>a.y-b.y);let drawn=false;
   for(const p of list){if(!drawn&&p.y>Sim.Q_Y-3){cart(now,dusk);drawn=true}person(p)}
@@ -2503,7 +2565,7 @@ function start(data){
   G=Sim.migrate((data&&data.G&&data.G.v===1)?data.G:(loadLocal()||Sim.newGame()));
   if(G.phase==='day')G.phase='prep';
   for(let i=0;i<6;i++)clouds.push({x:i*190+Math.random()*80,y:24+Math.random()*90,w:90+Math.random()*70,v:5+Math.random()*7});
-  persist();render();fit();requestAnimationFrame(frame);
+  greetDog();persist();render();fit();requestAnimationFrame(frame);
   if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({G:JSON.parse(checkpoint)}));
 }
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);
