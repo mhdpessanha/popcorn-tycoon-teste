@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Popcorn Tycoon">
+<meta name="apple-mobile-web-app-title" content="Olha a Pipoca!">
 <meta name="theme-color" content="#F7C531">
-<title>Popcorn Tycoon</title>
-<meta name="claude:search" content="Popcorn Tycoon é um jogo de gerenciamento em português em que você toca um carrinho de pipoca por uma semana. A cada manhã você escolhe o ponto, compra milho, manteiga, sal e saquinhos, ajusta a receita e o preço, e depois assiste ao dia de vendas numa cena animada com clientes, fila e clima. Visual de carrinho de rua em amarelo manteiga, vermelho e creme. Jogo tycoon de barraquinha, simulador de negócios, demo jogável.">
+<title>Olha a Pipoca!</title>
+<meta name="claude:search" content="Olha a Pipoca! (antes Popcorn Tycoon) é um jogo de gerenciamento em português em que você toca um carrinho de pipoca por uma semana. A cada manhã você escolhe o ponto, compra milho, manteiga, sal e saquinhos, ajusta a receita e o preço, e depois assiste ao dia de vendas numa cena animada com clientes, fila e clima. Visual de carrinho de rua em amarelo manteiga, vermelho e creme. Jogo tycoon de barraquinha, simulador de negócios, demo jogável.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -284,7 +284,7 @@ body[data-phase="day"] canvas{aspect-ratio:2.1}
     <div class="panel" id="panel"></div>
   </main>
   <footer class="foot">
-    <span>Da semana de estreia ao império: três pontos, um rival, um quiosque e uma cidade inteira para encher de pipoca.</span>
+    <span>Da semana de estreia ao império: três pontos, um rival, um quiosque e uma cidade inteira para encher de pipoca. Este jogo se chamava Popcorn Tycoon.</span>
     <span id="save-slot"></span>
     <span id="reset-slot"></span>
   </footer>
@@ -1625,7 +1625,7 @@ function dayLabel(){return 'Dia '+G.day+(G.free?'':' de 7')+' · '+Sim.DAYS[(G.d
 function renderHUD(){
   const pct=Sim.clamp(G.cash/Sim.goalOf(G)*100,0,100);
   $('hud').innerHTML=`
-    <h1 class="logo">Popcorn Tycoon<small>${dayLabel()}</small></h1>
+    <h1 class="logo">Olha a Pipoca!<small>${dayLabel()}</small></h1>
     <div class="stat"><span class="k">Caixa</span><span class="v num" id="hud-cash">${money(G.cash)}</span></div>
     <div class="stat"><span class="k">Fama</span><span id="hud-rep">${starsHtml(G.rep)}</span></div>
     ${G.war?(G.war.state==='fim'?'<div class="stat"><span class="k">Império</span><span class="v">Dono da cidade</span></div>':`<div class="stat"><span class="k">Guerra da pipoca</span><span class="v num">${Object.keys(G.war.retaken).length} de 5 retomadas</span></div>`):

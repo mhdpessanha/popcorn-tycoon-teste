@@ -1,6 +1,8 @@
-# Popcorn Tycoon · versão de teste
+# Olha a Pipoca! · versão de teste
 
-Jogo de gerenciar um carrinho de pipoca, da semana de estreia ao império. Esta é a versão de teste **v3.1**.
+Jogo de gerenciar um carrinho de pipoca, da semana de estreia ao império. Esta é a versão de teste **v3.2**. O jogo se chamava Popcorn Tycoon.
+
+Novidades da v3.2: o jogo ganhou nome novo, Olha a Pipoca! O endereço e o progresso salvo continuam os mesmos.
 
 Novidades da v3.1: um capítulo novo para quem vence o segundo ato.
 
